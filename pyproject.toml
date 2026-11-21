@@ -1,0 +1,39 @@
+[project]
+name = "skillforge"
+version = "0.1.0"
+description = "Experiment harness: can a frontier model teach a cheap model a skill at lower cost per correct result?"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "anthropic>=2.12.0",
+    # overcooked-ai 1.1.0 uses np.Inf (removed in NumPy 2); upstream pins numpy<2.
+    "numpy<2",
+    # ortools 9.15+ requires numpy>=2.
+    "ortools>=9.14,<9.15",
+    "overcooked-ai==1.1.0",
+    "psutil>=7.0",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
+    # Undeclared runtime dependency of the overcooked-ai wheel.
+    "scipy>=1.17.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["skillforge"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Don't rely on the editable-install .pth: on macOS uv can create it with the `hidden`
+# file flag, which Python 3.11 skips.
+pythonpath = ["."]
+asyncio_mode = "auto"
+filterwarnings = ["ignore::DeprecationWarning", "ignore::UserWarning"]
