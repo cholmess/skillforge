@@ -8,6 +8,7 @@ seeds. Any crash, timeout, memory kill, rejected import or illegal action => inv
 
 from __future__ import annotations
 
+import threading
 from statistics import mean
 from typing import Any
 
@@ -29,8 +30,15 @@ wall separates the two of you, it will pick up onions and dishes that you place 
 it can reach. It does not deliberately step aside for you."""
 
 
+# The partner swaps numpy's *global* RNG state around each action (sim.Partner), so in-process
+# simulation is not thread-safe. The harness evaluates in worker threads; replays serialize here.
+# (The sandboxed policy runs are separate processes and still run in parallel.)
+_REPLAY_LOCK = threading.Lock()
+
+
 class OvercookedEnv:
     name = "overcooked"
+    api_module = API_MODULE  # documented in B_docs
 
     def __init__(self, cfg: Config, planner_dir: str | None = None):
         self.cfg = cfg
@@ -83,6 +91,10 @@ class OvercookedEnv:
     def api_docs(self) -> str:
         return api.API_DOCS
 
+    def dry_run_policy_code(self) -> str:
+        """Code the mock model submits in --dry-run (the hand-written reference policy)."""
+        return layouts.reference_policy_code()
+
     # ------------------------------------------------------------------ evaluation
 
     def evaluate(self, policy_code: str, inst: Instance, seed: int, record: bool = True) -> EvalResult:
@@ -125,7 +137,8 @@ class OvercookedEnv:
                     or any(not isinstance(a, str) or a not in api.ACTIONS for a in acts)):
                 return EvalResult.invalid("malformed action log", "bad_output", **diag)
             want = record and k == 0
-            rep = sim.replay(grid, H, seed, acts, record=want)
+            with _REPLAY_LOCK:
+                rep = sim.replay(grid, H, seed, acts, record=want)
             soups.append(rep.soups)
             child_soups.append(ep.get("soups"))
             if want:

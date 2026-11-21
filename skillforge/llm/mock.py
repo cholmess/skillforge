@@ -47,6 +47,10 @@ class MockTransport:
         self._responder = responder or (lambda p: make_message(model=p["model"]))
 
     async def __call__(self, params: dict[str, Any]) -> Message:
+        # Snapshot: callers keep appending to the same messages list (the real SDK serializes
+        # at call time), so store what this request actually contained.
+        if "messages" in params:
+            params = {**params, "messages": list(params["messages"])}
         self.requests.append(params)
         result = self._responder(params)
         if isinstance(result, BaseException):

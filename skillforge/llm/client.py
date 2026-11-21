@@ -31,6 +31,7 @@ from skillforge.config import Config
 from skillforge.llm.pricing import compute_cost
 
 Transport = Callable[[dict[str, Any]], Awaitable[Message]]
+TokenCounter = Callable[[dict[str, Any]], Awaitable[int]]  # count_tokens params -> input_tokens
 
 RETRYABLE = (
     anthropic.RateLimitError,
@@ -55,6 +56,7 @@ class CallContext:
     instance_id: str | None = None
     seed: int | None = None
     run_id: str | None = None
+    extra: dict[str, Any] = field(default_factory=dict)  # e.g. {"snapshot": 3, "repeat": 0}
 
 
 @dataclass
@@ -82,6 +84,19 @@ class CallRecord:
     extra: dict[str, Any] = field(default_factory=dict)
 
 
+def estimate_tokens(text: str) -> int:
+    """Rough offline estimate (about 3.5 characters per token). Dry runs and tests only."""
+    return max(1, round(len(text) / 3.5))
+
+
+def _sdk_counter(client: anthropic.AsyncAnthropic) -> TokenCounter:
+    async def count(params: dict[str, Any]) -> int:
+        r = await client.messages.count_tokens(**params)
+        return r.input_tokens
+
+    return count
+
+
 def _sdk_transport(client: anthropic.AsyncAnthropic) -> Transport:
     async def send(params: dict[str, Any]) -> Message:
         # Streaming avoids HTTP timeouts on long Fable turns; we only need the final message.
@@ -101,6 +116,7 @@ class LLMClient:
         ledger_path: Path | None = None,
         run_id: str | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        token_counter: TokenCounter | None = None,
     ):
         self.cfg = cfg
         self.dry_run = dry_run
@@ -127,7 +143,11 @@ class LLMClient:
                 timeout=cfg.runtime.request_timeout_s,
             )
             transport = _sdk_transport(sdk)
+            token_counter = token_counter or _sdk_counter(sdk)
         self._transport = transport
+        # Without the real API (dry runs, tests) tokens are estimated; the estimate is flagged
+        # in the ledger so it can never be mistaken for a measured count.
+        self._counter = token_counter
 
     # ---- spend accounting -------------------------------------------------
 
@@ -174,6 +194,10 @@ class LLMClient:
                 return None  # dry runs may run with blank prices
             raise
 
+    def cost_of(self, model: str, usage: Any) -> float | None:
+        """Cost of one response's usage at config prices (None in a dry run without prices)."""
+        return self._cost(model, usage)
+
     async def _append(self, rec: CallRecord) -> None:
         async with self._lock:
             with open(self.ledger_path, "a") as f:
@@ -200,6 +224,7 @@ class LLMClient:
             instance_id=ctx.instance_id,
             seed=ctx.seed,
             dry_run=self.dry_run,
+            extra=dict(ctx.extra),
         )
 
         rt = self.cfg.runtime
@@ -245,6 +270,35 @@ class LLMClient:
             self.spent_this_run += rec.cost_usd
         await self._append(rec)
         return msg
+
+
+    async def count_text_tokens(self, ctx: CallContext, model: str, text: str) -> int:
+        """Tokens `text` adds to a prompt for `model`: count(system=text) - count(no system).
+
+        Uses the free count_tokens endpoint (logged with cost 0). Without a real counter
+        (dry runs, tests) it falls back to `estimate_tokens` and marks the record estimated.
+        """
+        probe = [{"role": "user", "content": "."}]
+        rec = CallRecord(
+            ts=datetime.now(timezone.utc).isoformat(), run_id=ctx.run_id or self.run_id,
+            call_id=uuid.uuid4().hex, model=model, role=ctx.role, arm=ctx.arm, phase=ctx.phase,
+            instance_id=ctx.instance_id, seed=ctx.seed, dry_run=self.dry_run, cost_usd=0.0,
+            extra={**ctx.extra, "kind": "count_tokens"},
+        )
+        t0 = time.monotonic()
+        if self._counter is None:
+            n = estimate_tokens(text)
+            rec.extra["estimated"] = True
+        else:
+            async with self._sem:
+                with_text = await self._counter({"model": model, "system": text, "messages": probe})
+                without = await self._counter({"model": model, "messages": probe})
+            n = with_text - without
+            rec.input_tokens = with_text + without
+        rec.latency_s = round(time.monotonic() - t0, 3)
+        rec.extra["text_tokens"] = n
+        await self._append(rec)
+        return n
 
 
 def _retry_after(e: BaseException) -> float | None:

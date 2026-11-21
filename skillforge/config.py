@@ -77,6 +77,7 @@ class ExperimentConfig(_Strict):
 class RuntimeConfig(_Strict):
     max_usd: float
     concurrency: int = 8
+    eval_concurrency: int = 4  # simultaneous sandbox evaluations (CPU-bound)
     max_retries: int = 6
     backoff_base_s: float = 2.0
     backoff_max_s: float = 60.0

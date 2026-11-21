@@ -57,6 +57,9 @@ ANALYSIS_PLAN = {
 }
 
 
+HASHED_SUFFIXES = {".py", ".md"}
+
+
 class PreregError(RuntimeError):
     pass
 
@@ -77,8 +80,9 @@ def _hash_entry(entry: str, root: Path, cfg: Config | None) -> dict[str, str]:
     if p.is_dir():
         return {
             str(f.relative_to(root)): _sha256_bytes(f.read_bytes())
-            for f in sorted(p.rglob("*.py"))
-            if "__pycache__" not in f.parts
+            for f in sorted(p.rglob("*"))
+            # .md: the B_docs corpus (skillforge/arms/corpus) determines that arm's context
+            if f.is_file() and f.suffix in HASHED_SUFFIXES and "__pycache__" not in f.parts
         }
     return {}  # not written yet (e.g. arms/ before Phase 3) -> recorded as absent
 
