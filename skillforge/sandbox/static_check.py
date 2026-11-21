@@ -50,6 +50,10 @@ def check_policy_code(
             for alias in node.names:
                 if not _allowed(alias.name, top, prefixes):
                     errors.append(f"line {node.lineno}: import of '{alias.name}' is not allowed")
+                elif "." in alias.name and alias.asname is None and alias.name.split(".")[0] not in top:
+                    # `import a.b.c` binds `a`, exposing sibling modules by attribute access.
+                    errors.append(f"line {node.lineno}: use 'from {alias.name} import ...' "
+                                  f"or 'import {alias.name} as name'")
         elif isinstance(node, ast.ImportFrom):
             if node.level:
                 errors.append(f"line {node.lineno}: relative imports are not allowed")

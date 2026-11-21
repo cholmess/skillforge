@@ -32,5 +32,8 @@ packages = ["skillforge"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Don't rely on the editable-install .pth: on macOS uv can create it with the `hidden`
+# file flag, which Python 3.11 skips.
+pythonpath = ["."]
 asyncio_mode = "auto"
 filterwarnings = ["ignore::DeprecationWarning", "ignore::UserWarning"]

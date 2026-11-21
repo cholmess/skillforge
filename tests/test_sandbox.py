@@ -71,6 +71,26 @@ def test_prereg_and_runs_unreadable_from_child():
 
 
 @needs_os_sandbox
+def test_cannot_spawn_processes():
+    r = run_policy(OK_CODE, "skillforge.sandbox.drivers:probe_fork", {}, limits())
+    assert r.ok and r.result.startswith("blocked")
+
+
+@needs_os_sandbox
+def test_home_directory_unreadable():
+    # A file we create under $HOME but outside the repo: must not be readable from the child.
+    import tempfile
+    from pathlib import Path
+
+    home = Path.home()
+    with tempfile.NamedTemporaryFile(dir=home, prefix=".sf-sandbox-test-", delete=True) as f:
+        f.write(b"secret")
+        f.flush()
+        r = run_policy(OK_CODE, "skillforge.sandbox.drivers:probe_file", {"path": f.name}, limits())
+    assert r.ok and r.result.startswith("blocked")
+
+
+@needs_os_sandbox
 def test_secrets_do_not_reach_child(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-should-not-leak")
     r = run_policy(OK_CODE, "skillforge.sandbox.drivers:probe_env", {}, limits())

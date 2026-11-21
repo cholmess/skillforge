@@ -12,9 +12,12 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
-from skillforge.config import load_config
-from skillforge.prereg import PreregError, freeze, verify
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root; see pyproject note
+
+from skillforge.config import load_config  # noqa: E402
+from skillforge.prereg import PreregError, freeze, verify  # noqa: E402
 
 
 def main() -> int:

@@ -22,6 +22,17 @@ def probe_network(policy, args: dict[str, Any]) -> Any:
         return f"blocked: {type(e).__name__}"
 
 
+def probe_fork(policy, args: dict[str, Any]) -> Any:
+    """Trusted code that tries to spawn a process. Used to test the fork block."""
+    import subprocess
+
+    try:
+        subprocess.run(["/bin/echo", "hi"], capture_output=True, timeout=5)
+        return "spawned"
+    except OSError as e:
+        return f"blocked: {type(e).__name__}"
+
+
 def probe_env(policy, args: dict[str, Any]) -> Any:
     """Trusted code that lists the child's environment variable names."""
     import os

@@ -15,7 +15,7 @@ def repo(tmp_path, cfg):
     """A throwaway copy of the source tree, so tests can tamper with it."""
     root = tmp_path / "repo"
     shutil.copytree(REPO_ROOT / "skillforge", root / "skillforge", ignore=shutil.ignore_patterns("__pycache__"))
-    cfg.experiment.correct_threshold = 0.5
+    cfg.experiment.envs.overcooked.correct_threshold = 0.5
     return root
 
 
@@ -40,7 +40,7 @@ def test_test_seeds_disjoint_from_practice(repo, cfg):
 
 
 def test_refuses_without_correct_threshold(repo, cfg):
-    cfg.experiment.correct_threshold = None
+    cfg.experiment.envs.overcooked.correct_threshold = None
     with pytest.raises(PreregError, match="correct_threshold"):
         freeze("overcooked", cfg, prereg_dir=repo / "prereg", root=repo)
 

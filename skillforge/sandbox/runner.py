@@ -78,17 +78,38 @@ def _sb_quote(path: str) -> str:
     return '"' + path.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def _readable_roots() -> list[str]:
+    """Directories under $HOME the child legitimately needs: the repo (incl. .venv) and the
+    Python installation(s) the venv points at (uv keeps them under ~/.local/share/uv)."""
+    roots = {os.path.realpath(REPO_ROOT), os.path.realpath(sys.prefix), os.path.realpath(sys.base_prefix)}
+    roots.add(os.path.realpath(os.path.dirname(os.path.dirname(os.path.realpath(sys.executable)))))
+    return sorted(roots)
+
+
 def _macos_profile(workdir: str) -> str:
+    """SBPL: the last matching rule wins, so broad denies come first and exceptions after."""
+    home = os.path.realpath(os.path.expanduser("~"))
     deny_read = [os.path.realpath(REPO_ROOT / d) for d in ("prereg", "runs")]
     rules = [
         "(version 1)",
         "(allow default)",
         "(deny network*)",
+        "(deny process-fork)",  # no subprocesses: os.system / subprocess fail
         "(deny file-write*)",
         f"(allow file-write* (subpath {_sb_quote(os.path.realpath(workdir))}))",
         '(allow file-write* (literal "/dev/null") (regex #"^/dev/fd/"))',
+        # Nothing in the user's home (ssh keys, cloud credentials, other projects) is readable,
+        # except what the child needs to run. Errors from policy code flow back to the model
+        # via run_dev, so anything readable could leak into a prompt.
+        # Only file *contents* are denied; metadata lookups (stat) stay allowed because
+        # resolving the venv's python symlink needs them on every directory along the path.
+        f"(deny file-read-data (subpath {_sb_quote(home)}))",
     ]
-    rules += [f"(deny file-read* (subpath {_sb_quote(p)}))" for p in deny_read]
+    rules += [f"(allow file-read-data (subpath {_sb_quote(p)}))" for p in _readable_roots()]
+    rules += [f"(allow file-read-data (subpath {_sb_quote(os.path.realpath(workdir))}))"]
+    # Must name the same operation as the allows above: a `file-read-data` rule outranks a
+    # `file-read*` wildcard regardless of order (verified: a wildcard deny here was ignored).
+    rules += [f"(deny file-read-data (subpath {_sb_quote(p)}))" for p in deny_read]
     return "\n".join(rules)
 
 
@@ -139,7 +160,13 @@ def run_policy(
     }
 
     workdir = tempfile.mkdtemp(prefix="sf-sbx-")
-    cmd = [sys.executable, "-I", "-B", "-m", "skillforge.sandbox.child"]
+    # Put the repo root on the path explicitly instead of relying on the editable-install .pth:
+    # on macOS that .pth can carry the `hidden` file flag, which Python 3.11 then skips.
+    bootstrap = (
+        f"import sys; sys.path.insert(0, {str(REPO_ROOT)!r}); "
+        "from skillforge.sandbox.child import main; main()"
+    )
+    cmd = [sys.executable, "-I", "-B", "-c", bootstrap]
     preexec = None
     if backend == "sandbox-exec":
         cmd = [SANDBOX_EXEC, "-p", _macos_profile(workdir)] + cmd

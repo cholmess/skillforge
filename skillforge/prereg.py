@@ -108,8 +108,8 @@ def freeze(env: str, cfg: Config, prereg_dir: Path = PREREG_DIR, root: Path = RE
            force: bool = False) -> Path:
     if not hasattr(cfg.experiment.envs, env):
         raise PreregError(f"unknown env {env!r}")
-    if cfg.experiment.correct_threshold is None:
-        raise PreregError("set experiment.correct_threshold in config.yaml before freezing")
+    if getattr(cfg.experiment.envs, env).correct_threshold is None:
+        raise PreregError(f"set experiment.envs.{env}.correct_threshold in config.yaml before freezing")
     out = prereg_dir / env
     if (out / "MANIFEST.sha256").exists() and not force:
         raise PreregError(f"{out} is already frozen; refusing to overwrite (use force only before any test run)")

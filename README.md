@@ -9,7 +9,7 @@ Rigor first: hidden test seeds, ablation arms, preregistration and honest cost a
 
 See [SPEC.md](SPEC.md) for the full design and build phases.
 
-**Status:** Phase 1 (core) done — config, LLM wrapper with cost log and spend guard, sandbox, Environment protocol, preregistration. Reports: [Phase 0](docs/phase0-report.md), [Phase 1](docs/phase1-report.md).
+**Status:** Phase 2 (Overcooked env) done. Reports: [Phase 0](docs/phase0-report.md), [Phase 1](docs/phase1-report.md), [Phase 2](docs/phase2-report.md).
 
 ```bash
 uv sync                                              # install (Python 3.11)

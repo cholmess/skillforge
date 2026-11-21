@@ -37,12 +37,16 @@ class OvercookedConfig(_Strict):
     episode_seeds: int = 3
     n_practice_generated: int = 8
     n_test: int = 10
+    # Score >= threshold counts as "correct" (score = mean soups delivered). Set before freezing.
+    correct_threshold: float | None = None
 
 
 class JobshopConfig(_Strict):
     n_practice: int = 10
     n_test: int = 10
     cpsat_time_limit_s: float = 60
+    # Score is in [0, 1]. Set before freezing.
+    correct_threshold: float | None = None
 
 
 class EnvsConfig(_Strict):
@@ -61,7 +65,6 @@ class ExperimentConfig(_Strict):
     arms: list[str]
     mentor_rounds: int = 4
     skill_snapshots: list[int]
-    correct_threshold: float | None = None
     practice_seed_base: int = 1000
     sandbox: SandboxConfig
     envs: EnvsConfig
