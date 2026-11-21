@@ -1,8 +1,9 @@
 """Arm B_docs: generic documentation padded/trimmed to the skill package's token length.
 
 Corpus, in order (nothing in it is distilled from traces):
-  1. skillforge/arms/corpus/<env>/*.md: an environment README and generic textbook notes
-     (coordination, planning, agent architectures) written for this repo;
+  1. skillforge/envs/<env>/b_docs_corpus/*.md: an environment README and generic textbook
+     notes (coordination, planning, agent architectures) written for this repo. It lives in
+     the env package so it is hashed with that env's preregistration;
   2. the source of the env's policy API module (its docstrings);
   3. docstrings of the allowed import modules (stdlib first, numpy last).
 
@@ -22,7 +23,11 @@ from skillforge.arms.context import CONTEXTS_DIR, b_docs_dir
 from skillforge.config import Config
 from skillforge.llm.client import CallContext, LLMClient
 
-CORPUS_DIR = Path(__file__).parent / "corpus"
+ENVS_DIR = Path(__file__).resolve().parent.parent / "envs"
+
+
+def corpus_dir(env: str) -> Path:
+    return ENVS_DIR / env / "b_docs_corpus"
 # Members documented per allowed module (stable, model-relevant API; numpy is large, so last).
 MEMBERS = {
     "collections": ["deque", "defaultdict", "Counter", "namedtuple", "OrderedDict"],
@@ -50,7 +55,7 @@ def _doc(obj) -> str | None:
 
 def corpus_paragraphs(env: str, cfg: Config, api_module: str | None) -> list[str]:
     paras: list[str] = []
-    for f in sorted((CORPUS_DIR / env).glob("*.md")):
+    for f in sorted(corpus_dir(env).glob("*.md")):
         paras += [p.strip() for p in f.read_text().split("\n\n") if p.strip()]
     if api_module:
         src = inspect.getsource(importlib.import_module(api_module))

@@ -44,7 +44,7 @@ Each solve is a fresh conversation, so Fable roles never share context.
 
 ## B_docs
 
-**The corpus** (`skillforge/arms/corpus/overcooked/`, about 2,700 tokens), written for this repo from general knowledge, with nothing distilled from traces:
+**The corpus** (moved in Phase 4 to `skillforge/envs/overcooked/b_docs_corpus/`; about 2,700 tokens), written for this repo from general knowledge, with nothing distilled from traces:
 1. an Overcooked-AI README;
 2. textbook notes on multi-agent coordination;
 3. grid path planning;

@@ -43,6 +43,16 @@ def _restricted_builtins(allowed_top: set[str], prefixes: tuple[str, ...]) -> di
     return safe
 
 
+def load_restricted(code: str, modname: str, filename: str, allowed_imports: list[str],
+                    extra_allowed_modules: list[str]) -> types.ModuleType:
+    """Execute untrusted source as a module with restricted builtins (used for policies and for
+    a skill's validators.py). Raises whatever the code raises."""
+    mod = types.ModuleType(modname)
+    mod.__dict__["__builtins__"] = _restricted_builtins(set(allowed_imports), tuple(extra_allowed_modules))
+    exec(compile(code, filename, "exec"), mod.__dict__)
+    return mod
+
+
 def main() -> None:
     job = json.loads(sys.stdin.read())
     nonce = job["nonce"]
@@ -65,12 +75,9 @@ def main() -> None:
         emit({"ok": False, "error_kind": "driver", "error": traceback.format_exc(limit=5)})
         return
 
-    policy = types.ModuleType("__policy__")
-    policy.__dict__["__builtins__"] = _restricted_builtins(
-        set(job["allowed_imports"]), tuple(job.get("extra_allowed_modules", []))
-    )
     try:
-        exec(compile(job["code"], "<policy>", "exec"), policy.__dict__)
+        policy = load_restricted(job["code"], "__policy__", "<policy>", job["allowed_imports"],
+                                 job.get("extra_allowed_modules", []))
     except ImportError as e:
         emit({"ok": False, "error_kind": "import", "error": str(e)})
         return

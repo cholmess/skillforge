@@ -23,6 +23,8 @@ from skillforge import REPO_ROOT
 if str(REPO_ROOT) not in sys.path:  # the editable-install .pth may be hidden on macOS
     sys.path.insert(0, str(REPO_ROOT))
 
+from pathlib import Path  # noqa: E402
+
 from skillforge.config import Config, load_config  # noqa: E402
 from skillforge.envs import make_env  # noqa: E402
 from skillforge.harness.common import make_client, resolve_arms  # noqa: E402
@@ -37,14 +39,17 @@ def check_preregistration(env: str, cfg: Config, **kw) -> list[int]:
 
 
 async def run_test(cfg: Config, env_name: str, *, dry_run: bool, arms: list[str] | None = None,
-                   n_instances: int | None = None, repeats: int | None = None) -> tuple[list[dict], str]:
+                   n_instances: int | None = None, repeats: int | None = None,
+                   contexts_root: Path | None = None) -> tuple[list[dict], str]:
+    """`contexts_root` (dry run only) points at a dry-run forge's contexts."""
     arms = arms or list(cfg.experiment.arms)
     if dry_run:
         n = n_instances or 1
         seeds = [public_seed("dry-run-test", i) for i in range(n)]
         reps = repeats or 1
     else:
-        if arms != list(cfg.experiment.arms) or n_instances is not None or repeats is not None:
+        if (arms != list(cfg.experiment.arms) or n_instances is not None or repeats is not None
+                or contexts_root is not None):
             raise ValueError("a real test run executes the full preregistered design; subsets are dry-run only")
         seeds = check_preregistration(env_name, cfg)  # verifies the freeze first
         reps = cfg.experiment.repeats
@@ -52,7 +57,8 @@ async def run_test(cfg: Config, env_name: str, *, dry_run: bool, arms: list[str]
     env = make_env(env_name, cfg)
     client = make_client(cfg, env, dry_run)  # real: refuses without prices
     phase = "dry_run" if dry_run else "test"
-    specs = await resolve_arms(client, cfg, env, arms, dry_run=dry_run, phase=phase)  # real: refuses without contexts
+    specs = await resolve_arms(client, cfg, env, arms, dry_run=dry_run, phase=phase,  # real: refuses without contexts
+                               **({"contexts_root": contexts_root} if contexts_root else {}))
     insts = env.test_instances(seeds)
     jobs = [Job(a, inst, r, seed) for inst, seed in zip(insts, seeds) for a in specs for r in range(reps)]
     out = run_dir(cfg, "test", client.run_id, dry_run)

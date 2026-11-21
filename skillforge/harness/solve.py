@@ -42,6 +42,7 @@ class DevCall:
     error_kind: str | None
     error: str | None
     metrics: dict[str, Any]
+    validator_messages: list[str] | None = None
 
 
 @dataclass
@@ -90,7 +91,7 @@ def _dump(content: Any) -> Any:
     return out
 
 
-def dev_feedback(r: EvalResult, remaining: int) -> str:
+def dev_feedback(r: EvalResult, remaining: int, validator_messages: list[str] | None = None) -> str:
     """What run_dev returns to the model: score and errors on dev seeds, nothing else."""
     body: dict[str, Any] = {"score": r.score, "valid": r.valid}
     if r.error:
@@ -100,6 +101,8 @@ def dev_feedback(r: EvalResult, remaining: int) -> str:
     for k in ("soups_per_episode", "weighted_tardiness"):
         if k in r.metrics:
             body[k] = r.metrics[k]
+    if validator_messages is not None:
+        body["validator_messages"] = validator_messages
     body["run_dev_calls_remaining"] = remaining
     return json.dumps(body)
 
@@ -191,9 +194,13 @@ async def solve(
                     remaining -= 1
                     async with eval_sem:
                         r = await asyncio.to_thread(evaluate_dev, code, inst)
+                    vmsgs = None
+                    if arm.validators is not None and hasattr(env, "run_validators"):
+                        async with eval_sem:
+                            vmsgs = await asyncio.to_thread(env.run_validators, code, inst, arm.validators)
                     res.dev_calls.append(DevCall(sha(code), r.score, r.valid, r.error_kind,
-                                                 (r.error or None) and r.error[-ERROR_CHARS:], r.metrics))
-                    results.append(_tool_result(tu.id, dev_feedback(r, remaining), False))
+                                                 (r.error or None) and r.error[-ERROR_CHARS:], r.metrics, vmsgs))
+                    results.append(_tool_result(tu.id, dev_feedback(r, remaining, vmsgs), False))
                 else:
                     results.append(_tool_result(tu.id, f"error: unknown tool {tu.name!r}", True))
             if submitted:

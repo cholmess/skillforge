@@ -59,6 +59,21 @@ def render_skill(d: Path) -> str:
     return "\n\n".join(parts)
 
 
+VALIDATORS_NOTE = (
+    "When you call run_dev, the `check` function in validators.py above is also run on your "
+    "policy; its messages come back as `validator_messages`. They do not affect your score."
+)
+
+
+def skill_context(d: Path) -> tuple[str, str | None]:
+    """(context text, validators source or None) for a skill package directory."""
+    text = render_skill(d)
+    v = d / "validators.py"
+    if v.exists():
+        return text + "\n\n" + VALIDATORS_NOTE, v.read_text()
+    return text, None
+
+
 def _manifest_tokens(d: Path) -> int | None:
     m = d / "manifest.json"
     if m.exists():
@@ -100,9 +115,10 @@ def build_arms(cfg: Config, env: str, arms: list[str], *, dry_run: bool,
             for k in versions:
                 d = skill_dir(env, a, k, root)
                 if (d / "SKILL.md").exists():
-                    text = render_skill(d)
+                    text, validators = skill_context(d)
                     out.append(ArmSpec(a, ex.student_model, "student", ex.effort.student, text, snapshot=k,
-                                       context_tokens=_manifest_tokens(d), context_source=str(d)))
+                                       context_tokens=_manifest_tokens(d), context_source=str(d),
+                                       validators=validators))
                 elif dry_run:
                     out.append(ArmSpec(a, ex.student_model, "student", ex.effort.student,
                                        DRY_RUN_SKILL.format(k=k), snapshot=k, context_source="dry-run placeholder"))

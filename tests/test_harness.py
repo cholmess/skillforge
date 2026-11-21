@@ -274,5 +274,14 @@ def test_prereg_hashes_b_docs_corpus(cfg):
     from skillforge.prereg import code_hashes
 
     h = code_hashes("overcooked", cfg)
-    assert any(k.startswith("skillforge/arms/corpus/overcooked/") and k.endswith(".md") for k in h)
+    assert any(k.startswith("skillforge/envs/overcooked/b_docs_corpus/") and k.endswith(".md") for k in h)
     assert "skillforge/harness/solve.py" in h and "skillforge/harness/prompts.py" in h
+
+
+def test_unknown_or_unbuilt_env(cfg):
+    from skillforge.envs import make_env
+
+    with pytest.raises(ValueError):
+        make_env("chess", cfg)
+    with pytest.raises(NotImplementedError):
+        make_env("jobshop", cfg)

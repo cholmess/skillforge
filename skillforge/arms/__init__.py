@@ -15,6 +15,7 @@ class ArmSpec:
     snapshot: int | None = None       # skill version for C0 / C1
     context_tokens: int | None = None  # measured length of `context` (student model tokenizer)
     context_source: str | None = None  # where the context came from (path or "dry-run placeholder")
+    validators: str | None = None      # skill's validators.py source, run on every run_dev
 
     @property
     def label(self) -> str:

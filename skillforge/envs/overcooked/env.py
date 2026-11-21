@@ -16,9 +16,11 @@ from skillforge.config import Config
 from skillforge.envs.base import EvalResult, Instance
 from skillforge.envs.overcooked import api, layouts, sim
 from skillforge.prereg import practice_seeds
-from skillforge.sandbox import SandboxLimits, run_policy
+from skillforge.sandbox import SandboxLimits, check_policy_code, run_policy
 
 DRIVER = "skillforge.envs.overcooked.driver:run_episodes"
+VALIDATOR_DRIVER = "skillforge.envs.overcooked.driver:run_validators"
+VALIDATOR_TIMEOUT_S = 20
 API_MODULE = "skillforge.envs.overcooked.api"
 
 PARTNER_DESCRIPTION = """\
@@ -43,11 +45,18 @@ class OvercookedEnv:
     def __init__(self, cfg: Config, planner_dir: str | None = None):
         self.cfg = cfg
         self.ec = cfg.experiment.envs.overcooked
+        self._practice: list[Instance] | None = None
         sim.set_planner_cache_dir(planner_dir or sim.default_planner_dir())
 
     # ------------------------------------------------------------------ instances
 
     def practice_instances(self) -> list[Instance]:
+        # Generation validates every layout by simulation (seconds each); the forge asks often.
+        if self._practice is None:
+            self._practice = self._build_practice()
+        return list(self._practice)
+
+    def _build_practice(self) -> list[Instance]:
         out = []
         for i, seed in enumerate(practice_seeds(self.cfg, self.name)):
             fam = layouts.PRACTICE_FAMILIES[i % len(layouts.PRACTICE_FAMILIES)]
@@ -105,6 +114,27 @@ class OvercookedEnv:
         # "dev" salt: never equal to an evaluation episode seed derivation.
         seeds = [layouts.derive_seed("dev", inst.instance_id, k) for k in range(self.ec.episode_seeds)]
         return self._run(policy_code, inst, seeds, record=False)
+
+    def run_validators(self, policy_code: str, inst: Instance, validators_code: str) -> list[str]:
+        """Messages from a skill's validators.py on this policy (for run_dev feedback).
+
+        Never affects the score. Problems with the validators themselves come back as one
+        message starting with "validators:".
+        """
+        lim = self.limits()
+        chk = check_policy_code(validators_code, lim.allowed_imports, lim.extra_allowed_modules, required_class=None)
+        if not chk.ok:
+            return ["validators: rejected: " + "; ".join(chk.errors)]
+        lim.timeout_s = VALIDATOR_TIMEOUT_S
+        r = run_policy(policy_code, VALIDATOR_DRIVER,
+                       {"validators": validators_code, "grid": list(inst.params["grid"]),
+                        "allowed_imports": lim.allowed_imports, "extra_allowed_modules": lim.extra_allowed_modules},
+                       lim)
+        if not r.ok:
+            return [f"validators: policy could not be loaded ({r.error_kind}): {(r.error or '')[-500:]}"]
+        if "error" in r.result:
+            return ["validators: check() failed: " + r.result["error"][-800:]]
+        return r.result["messages"]
 
     def limits(self) -> SandboxLimits:
         sb = self.cfg.experiment.sandbox

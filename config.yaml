@@ -38,6 +38,22 @@ experiment:
     # harmless code into invalid results.
     allowed_imports: [math, collections, heapq, itertools, numpy, functools, typing, dataclasses, enum, bisect]
 
+  forge:
+    # Mentor round = Haiku + skill v_k on this fixed subset of practice instances (indices into
+    # env.practice_instances(); Overcooked: 0-7 generated, 8-12 package layouts
+    # cramped_room, asymmetric_advantages, coordination_ring, counter_circuit, forced_coordination).
+    round_instances:
+      overcooked: [0, 1, 2, 3, 4, 5, 8, 12]
+      jobshop: [0, 1, 2, 3, 4, 5]
+    # A skill package is valid only if every example is valid on these practice instances and
+    # scores >= example_min_score on average there (dev seeds).
+    validation_instances:
+      overcooked: [0, 2, 8]
+      jobshop: [0, 1, 2]
+    example_min_score: 1.0
+    max_attempts: 3          # tries per version for teacher/mentor (validation or regression gate)
+    skill_max_tokens: 12000  # a skill package must stay compact
+
   envs:
     # correct_threshold: a result with score >= threshold counts as "correct" for
     # cost-per-correct-result. Preregistered: freezing refuses while it is null.

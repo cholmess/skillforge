@@ -19,8 +19,31 @@ def _prompt_chars(params: dict[str, Any]) -> int:
     return len(json.dumps(params.get("system", ""))) + len(json.dumps(params.get("messages", []), default=str))
 
 
+DRY_VALIDATORS = """\
+def check(Policy, layout):
+    Policy(layout)  # constructing the policy must not fail
+    return []
+"""
+
+
+def _package_text(policy_code: str) -> str:
+    """What the mock teacher/mentor writes: a minimal package that passes validation."""
+    files = {
+        "SKILL.md": "# Dry-run skill\n\nPlaceholder written by the mock model; carries no strategy.",
+        "validators.py": DRY_VALIDATORS,
+        "examples/a.py": policy_code,
+        "examples/b.py": policy_code,
+    }
+    body = "\n".join(f'<file path="{p}">\n{t}\n</file>' for p, t in files.items())
+    return body + "\n<change_log>dry run: no change</change_log>"
+
+
 def mock_transport(policy_code: str) -> MockTransport:
     def respond(params: dict[str, Any]):
+        if "tools" not in params:  # teacher / mentor writing a skill package
+            return make_message(model=params["model"], content=[{"type": "text", "text": _package_text(policy_code)}],
+                                stop_reason="end_turn",
+                                input_tokens=estimate_tokens("x" * _prompt_chars(params)), output_tokens=3000)
         n_results = sum(
             1 for m in params["messages"] if m["role"] == "user" and isinstance(m["content"], list)
             for b in m["content"] if isinstance(b, dict) and b.get("type") == "tool_result"

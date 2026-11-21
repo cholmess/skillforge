@@ -6,7 +6,9 @@ import dataclasses
 
 from skillforge.arms import ArmSpec
 from skillforge.arms.b_docs import build_b_docs
-from skillforge.arms.context import build_arms
+from pathlib import Path
+
+from skillforge.arms.context import CONTEXTS_DIR, build_arms
 from skillforge.config import Config
 from skillforge.envs.base import Environment
 from skillforge.harness.dry_run import mock_transport
@@ -28,8 +30,9 @@ def make_client(cfg: Config, env: Environment, dry_run: bool) -> LLMClient:
 
 
 async def resolve_arms(client: LLMClient, cfg: Config, env: Environment, arms: list[str],
-                       *, dry_run: bool, phase: str, snapshots: list[int] | None = None) -> list[ArmSpec]:
-    specs = build_arms(cfg, env.name, arms, dry_run=dry_run, snapshots=snapshots)
+                       *, dry_run: bool, phase: str, snapshots: list[int] | None = None,
+                       contexts_root: Path = CONTEXTS_DIR) -> list[ArmSpec]:
+    specs = build_arms(cfg, env.name, arms, dry_run=dry_run, snapshots=snapshots, root=contexts_root)
     out = []
     for s in specs:
         if s.name == "B_docs" and s.context_source == "pending":  # dry run only

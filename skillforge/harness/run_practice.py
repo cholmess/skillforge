@@ -18,6 +18,10 @@ from skillforge import REPO_ROOT
 if str(REPO_ROOT) not in sys.path:  # the editable-install .pth may be hidden on macOS
     sys.path.insert(0, str(REPO_ROOT))
 
+from pathlib import Path  # noqa: E402
+
+from skillforge.arms import ArmSpec  # noqa: E402
+from skillforge.arms.context import CONTEXTS_DIR  # noqa: E402
 from skillforge.config import Config, load_config  # noqa: E402
 from skillforge.envs import make_env  # noqa: E402
 from skillforge.harness.common import make_client, resolve_arms  # noqa: E402
@@ -31,17 +35,25 @@ def practice_eval_seed(instance_id: str) -> int:
 
 async def run_practice(cfg: Config, env_name: str, arms: list[str], *, instances: list[int] | None,
                        repeats: int, dry_run: bool, snapshots: list[int] | None = None,
-                       env=None, client=None) -> tuple[list[dict], str]:
+                       env=None, client=None, specs: list[ArmSpec] | None = None,
+                       contexts_root: Path = CONTEXTS_DIR, out_name: str | None = None,
+                       phase: str | None = None) -> tuple[list[dict], str]:
+    """`specs` overrides `arms` (the forge passes teacher / candidate specs directly).
+    `out_name` puts this run in a subdirectory of the run dir (one per forge step)."""
     env = env or make_env(env_name, cfg)
     client = client or make_client(cfg, env, dry_run)
-    phase = "dry_run" if dry_run else "practice"
-    specs = await resolve_arms(client, cfg, env, arms, dry_run=dry_run, phase=phase, snapshots=snapshots)
+    phase = phase or ("dry_run" if dry_run else "practice")
+    if specs is None:
+        specs = await resolve_arms(client, cfg, env, arms, dry_run=dry_run, phase=phase,
+                                   snapshots=snapshots, contexts_root=contexts_root)
     insts = env.practice_instances()
     if instances is not None:
         insts = [insts[i] for i in instances]
     jobs = [Job(a, inst, r, practice_eval_seed(inst.instance_id))
             for inst in insts for a in specs for r in range(repeats)]
     out = run_dir(cfg, "practice", client.run_id, dry_run)
+    if out_name:
+        out = out / out_name
     rows = await run_jobs(client, env, jobs, phase=phase, out=out, save_replays=False, hide_seeds=False,
                           meta={"split": "practice", "repeats": repeats,
                                 "instances": [i.instance_id for i in insts]})

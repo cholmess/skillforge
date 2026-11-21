@@ -54,6 +54,14 @@ class EnvsConfig(_Strict):
     jobshop: JobshopConfig
 
 
+class ForgeConfig(_Strict):
+    round_instances: dict[str, list[int]]  # per env: practice instance indices in each mentor round
+    max_attempts: int = 3                  # teacher/mentor tries per version (validation or gate failure)
+    skill_max_tokens: int = 12000          # compactness cap for a rendered skill package
+    example_min_score: float = 1.0         # each example's mean dev score on the validation instances
+    validation_instances: dict[str, list[int]]  # per env: practice indices used by skill.validate()
+
+
 class ExperimentConfig(_Strict):
     teacher_model: str
     student_model: str
@@ -68,6 +76,7 @@ class ExperimentConfig(_Strict):
     practice_seed_base: int = 1000
     sandbox: SandboxConfig
     envs: EnvsConfig
+    forge: ForgeConfig
 
     def canonical_hash(self) -> str:
         blob = json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))

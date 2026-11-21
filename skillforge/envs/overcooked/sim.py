@@ -185,27 +185,7 @@ class Partner:
 
 
 def make_layout(grid: tuple[str, ...] | list[str]) -> api.Layout:
-    grid = tuple(grid)
-    cells: dict[str, list[tuple[int, int]]] = {}
-    walkable = set()
-    for y, row in enumerate(grid):
-        for x, c in enumerate(row):
-            if c == " " or c.isdigit():
-                walkable.add((x, y))
-            else:
-                cells.setdefault(c, []).append((x, y))
-    clean = tuple("".join(" " if c.isdigit() else c for c in row) for row in grid)
-    return api.Layout(
-        width=max(len(r) for r in grid),
-        height=len(grid),
-        grid=clean,
-        walkable=frozenset(walkable),
-        counters=tuple(cells.get("X", [])),
-        onion_dispensers=tuple(cells.get("O", [])),
-        dish_dispensers=tuple(cells.get("D", [])),
-        pots=tuple(cells.get("P", [])),
-        serving=tuple(cells.get("S", [])),
-    )
+    return api.layout_from_grid(grid)
 
 
 def make_state(oc_state, layout: api.Layout, horizon: int, delivered: int) -> api.State:

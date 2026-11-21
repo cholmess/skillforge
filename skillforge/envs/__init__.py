@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib
 from typing import TYPE_CHECKING
 
 from skillforge.envs.base import Environment, EvalResult, Instance
@@ -13,11 +14,17 @@ ENV_NAMES = ("overcooked", "jobshop")
 
 
 def make_env(name: str, cfg: "Config", **kw) -> Environment:
-    """Build an environment by name. Imports lazily: each env pulls in heavy dependencies."""
-    if name == "overcooked":
-        from skillforge.envs.overcooked import OvercookedEnv
+    """Build an environment by name: the package `skillforge.envs.<name>` must expose `Env`.
 
-        return OvercookedEnv(cfg, **kw)
-    if name == "jobshop":
-        raise NotImplementedError("job-shop arrives in Phase 5")
-    raise ValueError(f"unknown env {name!r}; expected one of {ENV_NAMES}")
+    Discovery by convention means adding an env never edits this (preregistered, shared) file.
+    Imports lazily: each env pulls in heavy dependencies.
+    """
+    if name not in ENV_NAMES:
+        raise ValueError(f"unknown env {name!r}; expected one of {ENV_NAMES}")
+    try:
+        mod = importlib.import_module(f"skillforge.envs.{name}")
+    except ModuleNotFoundError as e:
+        if e.name == f"skillforge.envs.{name}":
+            raise NotImplementedError(f"env {name!r} is not built yet") from e
+        raise
+    return mod.Env(cfg, **kw)

@@ -44,6 +44,31 @@ class Layout:
         return [(x + dx, y + dy) for dx, dy in DIRECTIONS.values() if (x + dx, y + dy) in self.walkable]
 
 
+def layout_from_grid(grid: tuple[str, ...] | list[str]) -> Layout:
+    """Build a Layout from map rows (digits 1/2 mark the players' start cells and are floor)."""
+    grid = tuple(grid)
+    cells: dict[str, list[Pos]] = {}
+    walkable = set()
+    for y, row in enumerate(grid):
+        for x, c in enumerate(row):
+            if c == " " or c.isdigit():
+                walkable.add((x, y))
+            else:
+                cells.setdefault(c, []).append((x, y))
+    clean = tuple("".join(" " if c.isdigit() else c for c in row) for row in grid)
+    return Layout(
+        width=max(len(r) for r in grid),
+        height=len(grid),
+        grid=clean,
+        walkable=frozenset(walkable),
+        counters=tuple(cells.get("X", [])),
+        onion_dispensers=tuple(cells.get("O", [])),
+        dish_dispensers=tuple(cells.get("D", [])),
+        pots=tuple(cells.get("P", [])),
+        serving=tuple(cells.get("S", [])),
+    )
+
+
 @dataclass(frozen=True)
 class Player:
     pos: Pos
