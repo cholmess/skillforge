@@ -28,7 +28,7 @@ PREREG_DIR = REPO_ROOT / "prereg"
 
 # Code that determines what gets measured. Changing any of it after freezing invalidates the run.
 SHARED_HASHED_PATHS = [
-    "config.yaml#experiment",  # only the experiment section; pricing/runtime may change
+    "config.yaml#experiment",  # experiment section, shared keys + this env's entries only
     "skillforge/__init__.py",
     "skillforge/config.py",
     "skillforge/prereg.py",
@@ -68,12 +68,12 @@ def _sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
-def _hash_entry(entry: str, root: Path, cfg: Config | None) -> dict[str, str]:
+def _hash_entry(entry: str, root: Path, cfg: Config | None, env: str | None = None) -> dict[str, str]:
     """Hash one SHARED_HASHED_PATHS entry into {relative_path: sha256}."""
     if entry == "config.yaml#experiment":
         if cfg is None:
             raise PreregError("config required to hash the experiment section")
-        return {entry: cfg.experiment.canonical_hash()}
+        return {entry: cfg.experiment.canonical_hash(env)}
     p = root / entry
     if p.is_file():
         return {entry: _sha256_bytes(p.read_bytes())}
@@ -90,7 +90,7 @@ def _hash_entry(entry: str, root: Path, cfg: Config | None) -> dict[str, str]:
 def code_hashes(env: str, cfg: Config, root: Path = REPO_ROOT) -> dict[str, str]:
     out: dict[str, str] = {}
     for entry in SHARED_HASHED_PATHS + [f"skillforge/envs/{env}"]:
-        out.update(_hash_entry(entry, root, cfg))
+        out.update(_hash_entry(entry, root, cfg, env))
     return out
 
 
@@ -134,8 +134,8 @@ def freeze(env: str, cfg: Config, prereg_dir: Path = PREREG_DIR, root: Path = RE
         "created_at": datetime.now(timezone.utc).isoformat(),
         "git_head_at_freeze": _git("rev-parse", "HEAD"),
         "git_dirty_at_freeze": bool(_git("status", "--porcelain")),
-        "experiment": cfg.experiment.model_dump(mode="json"),
-        "experiment_hash": cfg.experiment.canonical_hash(),
+        "experiment": cfg.experiment.env_view(env),
+        "experiment_hash": cfg.experiment.canonical_hash(env),
         "arms": cfg.experiment.arms,
         "max_tool_calls": cfg.experiment.max_tool_calls,
         "repeats": cfg.experiment.repeats,

@@ -13,7 +13,7 @@ Teacher and mentor write packages as tagged files in plain text:
 
 `validate()` is the gate that replaces a separate auditor: a package is rejected unless every
 example passes the static check, is valid on every validation instance and reaches
-`example_min_score` on average there (dev seeds, never test seeds); validators.py, if present,
+`example_min_score[env]` on average there (dev seeds, never test seeds); validators.py, if present,
 defines a top-level `check` and runs without error on every example; and the rendered
 package fits `skill_max_tokens`.
 """
@@ -163,9 +163,10 @@ async def validate(files: dict[str, str], env: Environment, instances: list[Inst
         for iid, r in bad:
             rep.problems.append(f"{p} is invalid on {iid} ({r.error_kind}): {(r.error or '')[-400:]}")
         mean = sum(r.score for r in results) / len(results)
-        if not bad and mean < fc.example_min_score:
+        floor = fc.example_min_score[env.name]
+        if not bad and mean < floor:
             rep.problems.append(f"{p} scores {mean:.2f} on average on the validation instances; "
-                                f"the minimum is {fc.example_min_score}")
+                                f"the minimum is {floor}")
         if validators is not None and hasattr(env, "run_validators") and not bad:
             msgs = await vrun(code, instances[0])
             if any(m.startswith("validators:") for m in msgs):

@@ -117,3 +117,18 @@ def test_only_run_test_references_test_seeds():
         if "load_test_seeds" in text or "test_seeds.json" in text:
             offenders.append(rel)
     assert offenders == []
+
+
+def test_other_envs_config_does_not_affect_freeze(cfg):
+    """Setting job-shop's threshold (for its own freeze) must not invalidate the Overcooked freeze."""
+    from skillforge.prereg import code_hashes
+
+    before = code_hashes("overcooked", cfg)["config.yaml#experiment"]
+    cfg.experiment.envs.jobshop.correct_threshold = 0.5
+    cfg.experiment.forge.round_instances["jobshop"] = [9]
+    assert code_hashes("overcooked", cfg)["config.yaml#experiment"] == before
+    cfg.experiment.envs.overcooked.horizon += 1
+    assert code_hashes("overcooked", cfg)["config.yaml#experiment"] != before
+    cfg.experiment.envs.overcooked.horizon -= 1
+    cfg.experiment.max_tool_calls += 1  # shared setting: affects every env
+    assert code_hashes("overcooked", cfg)["config.yaml#experiment"] != before

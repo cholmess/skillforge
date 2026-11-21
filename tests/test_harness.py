@@ -283,5 +283,4 @@ def test_unknown_or_unbuilt_env(cfg):
 
     with pytest.raises(ValueError):
         make_env("chess", cfg)
-    with pytest.raises(NotImplementedError):
-        make_env("jobshop", cfg)
+    assert make_env("jobshop", cfg).name == "jobshop"  # found by convention, no registry edit

@@ -64,7 +64,7 @@ async def run_test(cfg: Config, env_name: str, *, dry_run: bool, arms: list[str]
     out = run_dir(cfg, "test", client.run_id, dry_run)
     rows = await run_jobs(client, env, jobs, phase=phase, out=out, save_replays=True, hide_seeds=not dry_run,
                           meta={"split": "test", "repeats": reps, "instances": [i.instance_id for i in insts],
-                                "experiment_hash": cfg.experiment.canonical_hash()})
+                                "experiment_hash": cfg.experiment.canonical_hash(env_name)})
     return rows, str(out)
 
 

@@ -58,7 +58,7 @@ class ForgeConfig(_Strict):
     round_instances: dict[str, list[int]]  # per env: practice instance indices in each mentor round
     max_attempts: int = 3                  # teacher/mentor tries per version (validation or gate failure)
     skill_max_tokens: int = 12000          # compactness cap for a rendered skill package
-    example_min_score: float = 1.0         # each example's mean dev score on the validation instances
+    example_min_score: dict[str, float]    # per env: each example's mean dev score on the validation instances
     validation_instances: dict[str, list[int]]  # per env: practice indices used by skill.validate()
 
 
@@ -78,8 +78,21 @@ class ExperimentConfig(_Strict):
     envs: EnvsConfig
     forge: ForgeConfig
 
-    def canonical_hash(self) -> str:
-        blob = json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+    def env_view(self, env: str | None = None) -> dict:
+        """The design as it applies to one env: shared settings plus only that env's entries.
+
+        Each env is preregistered separately, so editing another env's section (e.g. setting
+        job-shop's correct_threshold before its own freeze) must not invalidate this one.
+        """
+        d = self.model_dump(mode="json")
+        if env is not None:
+            d["envs"] = {env: d["envs"][env]}
+            for k in ("round_instances", "validation_instances", "example_min_score"):
+                d["forge"][k] = {env: d["forge"][k].get(env)}
+        return d
+
+    def canonical_hash(self, env: str | None = None) -> str:
+        blob = json.dumps(self.env_view(env), sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(blob.encode()).hexdigest()
 
 
