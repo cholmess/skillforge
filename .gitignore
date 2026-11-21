@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Env / secrets
+.env
+.env.*
+
+# Run outputs (large, regenerable)
+runs/
+
+# Web
+web/node_modules/
+web/.next/
+web/.vercel/
+
+# OS
+.DS_Store
