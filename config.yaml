@@ -87,18 +87,24 @@ pricing:
   # USD per 1M tokens. Leave null until you fill them in; real runs refuse to start with nulls.
   # cache_write = 5-minute cache write rate. For tiered models, the long_* rates apply when the
   # prompt (input + cache write + cache read tokens) exceeds long_context_threshold.
+  # Anthropic list prices, Nov 2026. cache_write = 1.25 x input (standard 5-minute rate): verify.
   claude-fable-5-2:
-    input: null
-    output: null
-    cache_write: null
-    cache_read: null
+    input: 8.0
+    output: 40.0
+    cache_write: 10.0
+    cache_read: 0.20
+  claude-opus-5-5:
+    input: 4.0
+    output: 20.0
+    cache_write: 5.0
+    cache_read: 0.20
   claude-haiku-5-5:
-    input: null
-    output: null
-    cache_write: null
-    cache_read: null
+    input: 0.10
+    output: 0.50
+    cache_write: 0.125
+    cache_read: 0.01
     long_context_threshold: 100000
-    long_input: null
-    long_output: null
-    long_cache_write: null
-    long_cache_read: null
+    long_input: 0.50
+    long_output: 2.50
+    long_cache_write: 0.625
+    long_cache_read: 0.05

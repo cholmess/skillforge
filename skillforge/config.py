@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -149,6 +150,12 @@ class Config(_Strict):
 
 
 def load_config(path: str | Path | None = None) -> Config:
+    """Load `path`, else $SKILLFORGE_CONFIG (relative paths resolve against the repo root),
+    else config.yaml. The pilot runs with SKILLFORGE_CONFIG=config.pilot.yaml."""
+    if path is None and os.environ.get("SKILLFORGE_CONFIG"):
+        path = os.environ["SKILLFORGE_CONFIG"]
     path = Path(path) if path else REPO_ROOT / "config.yaml"
+    if not path.is_absolute() and not path.exists():
+        path = REPO_ROOT / path
     with open(path) as f:
         return Config.model_validate(yaml.safe_load(f))
