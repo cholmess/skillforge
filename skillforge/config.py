@@ -1,0 +1,128 @@
+"""Typed loader for config.yaml."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field
+
+from skillforge import REPO_ROOT
+
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class EffortConfig(_Strict):
+    student: Effort
+    competitor: Effort
+    teacher: Effort
+    mentor: Effort
+
+
+class SandboxConfig(_Strict):
+    timeout_s: float = 60
+    memory_mb: int = 1024
+    allowed_imports: list[str]
+
+
+class OvercookedConfig(_Strict):
+    horizon: int = 400
+    episode_seeds: int = 3
+    n_practice_generated: int = 8
+    n_test: int = 10
+
+
+class JobshopConfig(_Strict):
+    n_practice: int = 10
+    n_test: int = 10
+    cpsat_time_limit_s: float = 60
+
+
+class EnvsConfig(_Strict):
+    overcooked: OvercookedConfig
+    jobshop: JobshopConfig
+
+
+class ExperimentConfig(_Strict):
+    teacher_model: str
+    student_model: str
+    effort: EffortConfig
+    refusal_fallbacks: bool = False
+    max_tokens: int = 32000
+    max_tool_calls: int = 4
+    repeats: int = 3
+    arms: list[str]
+    mentor_rounds: int = 4
+    skill_snapshots: list[int]
+    correct_threshold: float | None = None
+    practice_seed_base: int = 1000
+    sandbox: SandboxConfig
+    envs: EnvsConfig
+
+    def canonical_hash(self) -> str:
+        blob = json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(blob.encode()).hexdigest()
+
+
+class RuntimeConfig(_Strict):
+    max_usd: float
+    concurrency: int = 8
+    max_retries: int = 6
+    backoff_base_s: float = 2.0
+    backoff_max_s: float = 60.0
+    request_timeout_s: float = 900
+    runs_dir: str = "runs"
+
+
+class ModelPrice(_Strict):
+    """USD per million tokens."""
+
+    input: float | None = None
+    output: float | None = None
+    cache_write: float | None = None
+    cache_read: float | None = None
+    long_context_threshold: int | None = None
+    long_input: float | None = None
+    long_output: float | None = None
+    long_cache_write: float | None = None
+    long_cache_read: float | None = None
+
+    def missing(self) -> list[str]:
+        base = ["input", "output", "cache_write", "cache_read"]
+        names = [n for n in base if getattr(self, n) is None]
+        if self.long_context_threshold is not None:
+            names += [f"long_{n}" for n in base if getattr(self, f"long_{n}") is None]
+        return names
+
+
+class Config(_Strict):
+    experiment: ExperimentConfig
+    runtime: RuntimeConfig
+    pricing: dict[str, ModelPrice] = Field(default_factory=dict)
+
+    @property
+    def runs_dir(self) -> Path:
+        p = Path(self.runtime.runs_dir)
+        return p if p.is_absolute() else REPO_ROOT / p
+
+    def missing_prices(self, models: list[str]) -> dict[str, list[str]]:
+        out: dict[str, list[str]] = {}
+        for m in models:
+            price = self.pricing.get(m)
+            miss = ["<no entry>"] if price is None else price.missing()
+            if miss:
+                out[m] = miss
+        return out
+
+
+def load_config(path: str | Path | None = None) -> Config:
+    path = Path(path) if path else REPO_ROOT / "config.yaml"
+    with open(path) as f:
+        return Config.model_validate(yaml.safe_load(f))

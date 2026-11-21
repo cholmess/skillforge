@@ -9,4 +9,10 @@ Rigor first: hidden test seeds, ablation arms, preregistration and honest cost a
 
 See [SPEC.md](SPEC.md) for the full design and build phases.
 
-**Status:** pre-Phase 0. No code yet.
+**Status:** Phase 1 (core) done — config, LLM wrapper with cost log and spend guard, sandbox, Environment protocol, preregistration. Reports: [Phase 0](docs/phase0-report.md), [Phase 1](docs/phase1-report.md).
+
+```bash
+uv sync                                              # install (Python 3.11)
+uv run pytest                                        # tests
+uv run python prereg/freeze.py --env overcooked --verify
+```
