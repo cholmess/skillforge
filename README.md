@@ -9,7 +9,7 @@ Rigor first: hidden test seeds, ablation arms, preregistration and honest cost a
 
 See [SPEC.md](SPEC.md) for the full design and build phases.
 
-**Status:** Phase 5 (job-shop env) done. Next: fill in prices and each env's `correct_threshold`, freeze `prereg/` per env and commit, then run the forge (see [Phase 4 report](docs/phase4-report.md#before-a-real-forge-your-steps-the-order-matters)). Reports: [Phase 0](docs/phase0-report.md), [Phase 1](docs/phase1-report.md), [Phase 2](docs/phase2-report.md), [Phase 3](docs/phase3-report.md), [Phase 4](docs/phase4-report.md), [Phase 5](docs/phase5-report.md).
+**Status:** all build phases (0–6) done; no real experiment has been run yet. Next: fill in prices and each env's `correct_threshold`, freeze `prereg/` per env and commit, then run the forge and the test (see [Phase 6 report](docs/phase6-report.md#whats-left-your-steps)). Reports: [Phase 0](docs/phase0-report.md), [1](docs/phase1-report.md), [2](docs/phase2-report.md), [3](docs/phase3-report.md), [4](docs/phase4-report.md), [5](docs/phase5-report.md), [6](docs/phase6-report.md).
 
 ```bash
 uv sync                                              # install (Python 3.11)
@@ -19,4 +19,6 @@ uv run python -m skillforge.harness.run_test --env overcooked --dry-run      # a
 uv run python -m skillforge.harness.run_practice --env overcooked --dry-run
 uv run python -m skillforge.forge.run_forge --env overcooked --dry-run       # teacher + mentor, mock model
 uv run python -m skillforge.harness.run_test --env jobshop --dry-run         # same harness, job-shop
+uv run python -m skillforge.analysis.build --dry-run                         # results.json + replays for the web app
+cd web && npm install && npm run build                                       # static site in web/out
 ```

@@ -39,6 +39,7 @@ SHARED_HASHED_PATHS = [
     "skillforge/harness",
     "skillforge/arms",
     "skillforge/forge",
+    "skillforge/analysis",
 ]
 
 ANALYSIS_PLAN = {
@@ -51,8 +52,15 @@ ANALYSIS_PLAN = {
         "gap_to_frontier": "C1 - D",
     },
     "learning_curve": "C1 at skill snapshots v1, v3, v5",
-    "cost_per_correct": "total marginal cost / number of results with score >= correct_threshold",
-    "break_even": "N* = ceil(C0 / (C_F - C_H)) at 100, 1000, 10000 tasks; 'no break-even' if C_H >= C_F or quality threshold not met",
+    "cost_per_correct": "per arm: total marginal cost of its solves (every API call of every solve, "
+                        "invalid results included) / number of results with score >= correct_threshold",
+    "break_even": "C0 = all calls of the forge run (teacher, mentor, C0/C1 practice rounds, gates); "
+                  "C_F = cost per correct for D; C_H = cost per correct for C1 at its last snapshot; "
+                  "N* = ceil(C0 / (C_F - C_H)) correct results; totals reported at 100, 1000, 10000; "
+                  "'no break-even' if C1 has no correct result (quality threshold not met) or C_H >= C_F",
+    "noise_check": "C1@v1 vs C0 (identical context, skill v1): expected to include 0",
+    "exclusions": "results with infrastructure errors (API failures after retries) are excluded and rerun; "
+                  "invalid policies count as 0",
     "claims": "never call a result superior unless its 95% CI excludes zero",
 }
 
