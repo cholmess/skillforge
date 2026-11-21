@@ -41,6 +41,7 @@ _REPLAY_LOCK = threading.Lock()
 class OvercookedEnv:
     name = "overcooked"
     api_module = API_MODULE  # documented in B_docs
+    policy_methods = ("action",)  # what the driver calls on Policy; a skill package may not define it
 
     def __init__(self, cfg: Config, planner_dir: str | None = None):
         self.cfg = cfg

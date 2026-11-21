@@ -26,13 +26,42 @@ def check(Policy, layout):
 """
 
 
+DRY_SNIPPET = """\
+def manhattan(a, b):
+    return abs(a[0] - b[0]) + abs(a[1] - b[1])
+"""
+
+DRY_SKILL_MD = """\
+# Dry-run skill
+
+Placeholder written by the mock model; carries no strategy.
+
+## Mental model
+(placeholder)
+
+## Key concepts
+(placeholder)
+
+## Decision principles
+(placeholder)
+
+## Common mistakes
+(placeholder)
+
+## Self-check
+(placeholder)
+
+## Tips
+(placeholder)"""
+
+
 def _package_text(policy_code: str) -> str:
-    """What the mock teacher/mentor writes: a minimal package that passes validation."""
+    """What the mock teacher/mentor writes: a minimal package that passes validation. It is
+    teaching material only: `policy_code` (the mock's own practice policy) is NOT included."""
     files = {
-        "SKILL.md": "# Dry-run skill\n\nPlaceholder written by the mock model; carries no strategy.",
+        "SKILL.md": DRY_SKILL_MD,
         "validators.py": DRY_VALIDATORS,
-        "examples/a.py": policy_code,
-        "examples/b.py": policy_code,
+        "snippets/distance.py": DRY_SNIPPET,
     }
     body = "\n".join(f'<file path="{p}">\n{t}\n</file>' for p, t in files.items())
     return body + "\n<change_log>dry run: no change</change_log>"

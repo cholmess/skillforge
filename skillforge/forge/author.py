@@ -1,5 +1,8 @@
 """Shared loop for writing a skill package (teacher v1, mentor v_k+1).
 
+The package is teaching material for the student, never a solution: see PACKAGE_FORMAT and
+forge.skill.validate() for the rules that enforce that.
+
 One conversation per version, append-only: the model writes the package as tagged files; if
 parsing, validation or the regression gate rejects it, the reasons go back as the next user
 message, up to `forge.max_attempts`. No tools: the model writes text only.
@@ -17,30 +20,43 @@ from skillforge.llm.client import CallContext, LLMClient
 PACKAGE_FORMAT = """\
 ## Skill package format
 
-Write the package as tagged files, and nothing else is required:
+The package is a course for a smaller, cheaper student model, not a solution. The student reads
+it, then writes its OWN policy, alone, for maps it has never seen. Write it as tagged files:
 
 <file path="SKILL.md">
-Strategies, decision procedures and common failure modes, in compact Markdown.
+Teaching material in compact Markdown, with these sections (as `##` headings, in this order):
+- ## Mental model: what the task really is and what drives the score.
+- ## Key concepts: the ideas a good policy is built on (for Overcooked, e.g. task allocation
+  between the two players, handoffs over counters, avoiding deadlocks in corridors, pot timing,
+  when to deliver versus cook).
+- ## Decision principles: priorities and rules of thumb, stated generally enough to apply to
+  unseen layouts.
+- ## Common mistakes: failure modes, how to detect each one, and how to avoid it.
+- ## Self-check: what the student should verify with run_dev before submitting.
+- ## Tips (from v2 on): corrective tips written by the mentor from the student's practice.
 </file>
 <file path="validators.py">
-Python defining `check(Policy, layout) -> list[str]`. It is run on the student's policy every
-time the student calls run_dev: it may instantiate `Policy(layout)`, build synthetic states
-with the API types and call `action`, and returns short messages pointing out likely bugs
-(an empty list when nothing is wrong). It must never raise. Same import rules as policies.
+Optional. Python defining a top-level `check(Policy, layout) -> list[str]`. It is run on the
+student's policy every time the student calls run_dev: it may instantiate `Policy(layout)`,
+build synthetic states with the API types and call the policy, and returns short messages
+pointing out likely bugs (an empty list when nothing is wrong). It must never raise. It is
+checked against working policies before the package is accepted. Same import rules as policies.
 </file>
-<file path="examples/<name>.py">
-A complete, working policy (2 to 5 examples in total), each may have a short
-examples/<name>.md note saying what it shows.
+<file path="snippets/<name>.py">
+Optional, 0 to {max_snippets} files. Each is a SHORT fragment (one helper function, one check),
+at most {snippet_max_lines} non-blank lines. Snippets are shown to the student, never run.
 </file>
 
-Rules:
-- The student is a smaller, cheaper model. It reads this package, then writes its own policy
-  for maps it has never seen. Teach what generalizes: read everything from the Layout, never
-  hard-code coordinates or map-specific tricks.
-- Be compact: the whole rendered package must stay under {max_tokens} tokens. Prefer decision
-  procedures and code over prose.
-- Every example must run within the policy rules and score well on the practice maps; the
-  package is rejected otherwise and you will be told why.
+Hard rules (a package that breaks any of them is rejected and you will be told why):
+- No complete policy anywhere in the package: no `class Policy`, and nothing that defines
+  {methods}, the method the environment calls. This applies to snippets, validators.py and
+  every code block in SKILL.md. Do not paste, reconstruct or outline a full policy in code.
+- Snippets are at most {snippet_max_lines} non-blank lines each, and the whole package holds at
+  most {max_code_lines} non-blank lines of code (snippets + validators.py + SKILL.md code blocks).
+- Snippets and validators.py must parse and use only the allowed imports.
+- The whole rendered package must stay under {max_tokens} tokens.
+- Teach what generalizes: everything must be read from the Layout; no hard-coded coordinates
+  or map-specific tricks.
 """
 
 

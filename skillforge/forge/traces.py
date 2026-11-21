@@ -93,3 +93,16 @@ def digest(records: list[dict[str, Any]]) -> str:
             lines += ["Final policy:", "```python", r["final_code"][:CODE_CHARS], "```"]
         out.append("\n".join(lines))
     return "\n\n".join(out)
+
+
+def teacher_policies(run_path: Path, cfg: Config, dry_run: bool) -> dict[str, str]:
+    """instance_id -> the teacher's final policy code, for valid solves only.
+
+    Used internally to check a package's validators.py runs on working policies. These
+    policies are never written into a skill package or shown to the student.
+    """
+    out: dict[str, str] = {}
+    for r in load_round(run_path, cfg, dry_run):
+        if r["row"].get("valid") and r.get("final_code"):
+            out.setdefault(r["row"]["instance_id"], r["final_code"])
+    return out

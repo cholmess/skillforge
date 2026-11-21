@@ -1,11 +1,13 @@
-"""Mentor: Fable rewrites skill v_k -> v_k+1 from ONE practice round of Haiku + v_k.
+"""Mentor: the teacher model diagnoses the student's mistakes in ONE practice round of
+Haiku + v_k and writes v_k+1 with corrective tips. It never writes a solution.
 
 Round k:
   1. Haiku + v_k (arm C1) and Haiku + v1 (arm C0, never rewritten) solve the fixed round subset
      of practice instances. C0's rounds exist so both arms get the same practice; only C1's
      traces go to the mentor.
   2. The mentor sees v_k and that round's C1 traces, read through forge.traces (practice
-     outputs only, enforced in code), and writes v_k+1 plus a change log.
+     outputs only, enforced in code), diagnoses the student's actual mistakes and writes v_k+1
+     (a Tips section, plus edits to earlier sections if needed) and a change log.
   3. v_k+1 must pass skill validation and the regression gate: on every round instance that v_k
      solved (score >= correct_threshold), Haiku + candidate must also reach the threshold
      (baseline vs candidate). Failures go back to the mentor as feedback.
@@ -24,17 +26,24 @@ from skillforge.arms.context import skill_context, skill_dir
 from skillforge.config import Config
 from skillforge.envs.base import Environment
 from skillforge.forge.author import AuthorResult, author
-from skillforge.forge.skill import format_files, read_files, write_package
+from skillforge.envs.base import Instance
+from skillforge.forge.skill import TIPS_SECTION, V1_SECTIONS, format_files, read_files, write_package
 from skillforge.forge.teacher import author_system, make_validate_fn
 from skillforge.forge.traces import digest, load_round
 from skillforge.harness.run_practice import run_practice
 from skillforge.llm.client import CallContext, LLMClient
 
 MENTOR_INTRO = (
-    "You are the mentor. A smaller student model used the current skill package to solve a "
-    "round of practice instances; its traces are below. Rewrite the package so the student "
-    "does better on new maps: fix what misled it, cover the failures you see, and keep what "
-    "worked. The new version must not do worse on the instances the student already solved."
+    "You are the mentor. A smaller student model studied the current skill package (a short "
+    "course, not a solution), then wrote its own policies for a round of practice maps; its "
+    "traces are below. Your job is to diagnose the student's actual mistakes and teach it to "
+    "avoid them. Add or revise the `## Tips` section of SKILL.md. Each tip states (1) the "
+    "mistake you observed in the student's traces, (2) why it happened, and (3) the corrected "
+    "behavior, phrased so it generalizes beyond the specific map. You may also edit the earlier "
+    "sections where they misled the student; keep what worked. The new version must not do "
+    "worse on the instances the student already solved.\n\n"
+    "Do not write the student's policy for it: no class Policy and no complete policy in any "
+    "form, not in SKILL.md, snippets or validators.py; at most a few short snippets."
 )
 
 
@@ -52,7 +61,9 @@ def solved(rows: list[dict[str, Any]], threshold: float) -> dict[str, float]:
 
 async def mentor_round(cfg: Config, env: Environment, client: LLMClient, k: int, *, contexts_root: Path,
                        dry_run: bool, threshold: float, workdir: Path,
-                       eval_sem: asyncio.Semaphore) -> dict[str, Any]:
+                       eval_sem: asyncio.Semaphore,
+                       teacher_policies: list[tuple[Instance, str]] | None = None) -> dict[str, Any]:
+    """`teacher_policies` (in memory only) check the candidate's validators.py."""
     ex = cfg.experiment
     fc = ex.forge
     round_idx = fc.round_instances[env.name]
@@ -93,14 +104,19 @@ async def mentor_round(cfg: Config, env: Environment, client: LLMClient, k: int,
         f"## Current skill package (v{k})\n\n{format_files(read_files(vk))}\n\n"
         f"## Practice round {k}: the student's traces with v{k} ({len(records)} instances)\n\n"
         f"{digest(records)}\n\n"
-        f"Write v{k + 1} as tagged files, complete (not a diff), followed by "
+        f"Diagnose the student's mistakes, then write v{k + 1} as tagged files, complete (not a "
+        "diff): SKILL.md keeps the sections Mental model, Key concepts, Decision principles, "
+        "Common mistakes and Self-check, and adds or revises `## Tips` (observed mistake, why, "
+        "corrected behavior). No complete policy anywhere. Then write "
         "<change_log>what you changed and why</change_log>."
     )
     res: AuthorResult = await author(
         client, CallContext(role="mentor", phase="forge", run_id=client.run_id, extra={"version": k + 1}),
         model=ex.teacher_model, effort=ex.effort.mentor,
         system=author_system(env, cfg, MENTOR_INTRO), first_user=first_user,
-        validate_fn=make_validate_fn(client, env, cfg, workdir, eval_sem, f"v{k + 1}", extra_check=gate),
+        validate_fn=make_validate_fn(client, env, cfg, workdir, eval_sem, f"v{k + 1}",
+                                     teacher_policies=teacher_policies,
+                                     required_sections=(*V1_SECTIONS, TIPS_SECTION), extra_check=gate),
         max_attempts=fc.max_attempts,
     )
 

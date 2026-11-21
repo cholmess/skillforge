@@ -8,7 +8,7 @@ Each arm has its own directory (isolation by layout, spec §4.4):
     contexts/<env>/B_docs/manifest.json
 
 Skill package layout (written and validated by forge/, Phase 4):
-    SKILL.md, validators.py (optional), examples/*.py (+ optional same-name .md notes), manifest.json
+    SKILL.md, validators.py (optional), snippets/*.py (optional, short fragments), manifest.json
 """
 
 from __future__ import annotations
@@ -48,14 +48,10 @@ def render_skill(d: Path) -> str:
     v = d / "validators.py"
     if v.exists():
         parts.append("### validators.py\n```python\n" + v.read_text().strip() + "\n```")
-    ex = d / "examples"
-    if ex.is_dir():
-        for f in sorted(ex.glob("*.py")):
-            note = f.with_suffix(".md")
-            head = f"### Example: {f.name}"
-            if note.exists():
-                head += "\n" + note.read_text().strip()
-            parts.append(head + "\n```python\n" + f.read_text().strip() + "\n```")
+    sn = d / "snippets"
+    if sn.is_dir():
+        for f in sorted(sn.glob("*.py")):
+            parts.append(f"### Snippet: {f.name}\n```python\n" + f.read_text().strip() + "\n```")
     return "\n\n".join(parts)
 
 

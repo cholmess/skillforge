@@ -1,11 +1,12 @@
-"""Run the forge: teacher -> skill v1 -> mentor rounds -> v2..v5, then build B_docs.
+"""Run the forge: teacher -> skill v1 -> mentor rounds -> v2..v(n+1), then build B_docs
+(only when B_docs is one of the configured arms).
 
     uv run python -m skillforge.forge.run_forge --env overcooked --dry-run
     uv run python -m skillforge.forge.run_forge --env overcooked
 
 A real run refuses unless prereg/<env> is frozen and verifies (teaching happens only after
 preregistration), prices and correct_threshold are set, and contexts/<env>/ does not exist
-yet. It writes contexts/<env>/{C0/v1, C1/v1..v5, B_docs, forge.json}; all model calls go to
+yet. It writes contexts/<env>/{C0/v1, C1/v1..v(n+1), B_docs, forge.json}; all model calls go to
 runs/calls.jsonl with roles teacher / mentor / student, so the one-time cost is auditable.
 
 A dry run uses the mock model and writes contexts to runs/dry_run/contexts/<run_id>/, never
@@ -86,9 +87,10 @@ async def run_forge(cfg: Config, env_name: str, *, dry_run: bool, contexts_root:
         return out
 
     # ---- teacher: v1
-    res, teacher_run = await teach(cfg, env, client, dry_run=dry_run, workdir=work, eval_sem=eval_sem)
+    res, teacher_run, tpols = await teach(cfg, env, client, dry_run=dry_run, workdir=work, eval_sem=eval_sem)
     record["teacher"] = {"practice_run": teacher_run, "attempts": [a.__dict__ for a in res.attempts],
-                         "refused": res.refused}
+                         "refused": res.refused,
+                         "validator_policies_from": [i.instance_id for i, _ in tpols]}  # ids only
     if res.files is None:
         save()
         raise ForgeFailed("teacher produced no valid skill v1; see forge.json")
@@ -104,10 +106,14 @@ async def run_forge(cfg: Config, env_name: str, *, dry_run: bool, contexts_root:
     record["rounds"] = []
     for k in range(1, cfg.experiment.mentor_rounds + 1):
         record["rounds"].append(await mentor_round(cfg, env, client, k, contexts_root=root, dry_run=dry_run,
-                                                   threshold=threshold, workdir=work, eval_sem=eval_sem))
+                                                   threshold=threshold, workdir=work, eval_sem=eval_sem,
+                                                   teacher_policies=tpols))
         save()
 
-    # ---- B_docs: generic docs cut to the final skill's length
+    # ---- B_docs: generic docs cut to the final skill's length (only if B_docs is an arm)
+    if "B_docs" not in cfg.experiment.arms:
+        record["b_docs"] = None
+        return save()
     final = skill_dir(env_name, "C1", cfg.experiment.mentor_rounds + 1, root)
     text, _ = skill_context(final)
     target = await client.count_text_tokens(CallContext(role="util", arm="C1", phase="forge"),

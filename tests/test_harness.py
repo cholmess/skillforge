@@ -225,14 +225,15 @@ def test_solve_error_carries_partial(cfg):
 
 def test_render_skill_package(tmp_path):
     d = tmp_path / "v1"
-    (d / "examples").mkdir(parents=True)
+    (d / "snippets").mkdir(parents=True)
     (d / "SKILL.md").write_text("# Skill\nDo X.")
     (d / "validators.py").write_text("def check(code):\n    return []\n")
+    (d / "snippets" / "dist.py").write_text("def dist(a, b):\n    return abs(a - b)\n")
+    (d / "examples").mkdir()  # legacy directory: never rendered
     (d / "examples" / "a.py").write_text(POLICY)
-    (d / "examples" / "a.md").write_text("Baseline.")
     text = render_skill(d)
-    assert text.index("# Skill") < text.index("validators.py") < text.index("Example: a.py")
-    assert "Baseline." in text and "class Policy" in text
+    assert text.index("# Skill") < text.index("validators.py") < text.index("Snippet: dist.py")
+    assert "def dist" in text and "class Policy" not in text
 
 
 def test_b_docs_cut_to_target_never_over(cfg):

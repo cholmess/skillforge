@@ -59,8 +59,9 @@ class ForgeConfig(_Strict):
     round_instances: dict[str, list[int]]  # per env: practice instance indices in each mentor round
     max_attempts: int = 3                  # teacher/mentor tries per version (validation or gate failure)
     skill_max_tokens: int = 12000          # compactness cap for a rendered skill package
-    example_min_score: dict[str, float]    # per env: each example's mean dev score on the validation instances
-    validation_instances: dict[str, list[int]]  # per env: practice indices used by skill.validate()
+    validation_instances: dict[str, list[int]]  # per env: practice indices whose teacher policies check validators.py
+    snippet_max_lines: int = 25            # non-blank lines per snippets/*.py
+    package_max_code_lines: int = 120      # non-blank code lines in the whole package (snippets, validators, SKILL.md code)
 
 
 class ExperimentConfig(_Strict):
@@ -88,7 +89,7 @@ class ExperimentConfig(_Strict):
         d = self.model_dump(mode="json")
         if env is not None:
             d["envs"] = {env: d["envs"][env]}
-            for k in ("round_instances", "validation_instances", "example_min_score"):
+            for k in ("round_instances", "validation_instances"):
                 d["forge"][k] = {env: d["forge"][k].get(env)}
         return d
 
@@ -149,13 +150,23 @@ class Config(_Strict):
         return out
 
 
+CONFIG_ENV_VAR = "SKILLFORGE_CONFIG"
+
+
+def config_path(path: str | Path | None = None) -> Path:
+    """Explicit path, else $SKILLFORGE_CONFIG, else <repo>/config.yaml. Relative paths are tried
+    against the working directory first, then the repo root."""
+    raw = path or os.environ.get(CONFIG_ENV_VAR) or "config.yaml"
+    p = Path(raw)
+    if not p.is_absolute() and not p.exists():
+        p = REPO_ROOT / p
+    return p
+
+
 def load_config(path: str | Path | None = None) -> Config:
-    """Load `path`, else $SKILLFORGE_CONFIG (relative paths resolve against the repo root),
-    else config.yaml. The pilot runs with SKILLFORGE_CONFIG=config.pilot.yaml."""
-    if path is None and os.environ.get("SKILLFORGE_CONFIG"):
-        path = os.environ["SKILLFORGE_CONFIG"]
-    path = Path(path) if path else REPO_ROOT / "config.yaml"
-    if not path.is_absolute() and not path.exists():
-        path = REPO_ROOT / path
+    """Load `path`, else $SKILLFORGE_CONFIG (relative paths resolve against the working
+    directory, then the repo root), else config.yaml. The pilot runs with
+    SKILLFORGE_CONFIG=config.pilot.yaml."""
+    path = config_path(path)
     with open(path) as f:
         return Config.model_validate(yaml.safe_load(f))

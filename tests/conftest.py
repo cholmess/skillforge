@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import pytest
 
+from skillforge import REPO_ROOT
 from skillforge.config import Config, ModelPrice, load_config
 
 
 @pytest.fixture
 def cfg(tmp_path) -> Config:
     """Real config.yaml with test-only prices and an isolated runs dir."""
-    c = load_config()
+    c = load_config(REPO_ROOT / "config.yaml")  # never $SKILLFORGE_CONFIG
     c.runtime.runs_dir = str(tmp_path / "runs")
     c.pricing = {
         "claude-fable-5-2": ModelPrice(input=8.0, output=40.0, cache_write=10.0, cache_read=0.2),

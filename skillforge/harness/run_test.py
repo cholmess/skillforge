@@ -75,12 +75,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--arms", help="dry run only: comma-separated subset")
     ap.add_argument("--instances", type=int, help="dry run only: number of instances (default 1)")
     ap.add_argument("--repeats", type=int, help="dry run only: repeats (default 1)")
+    ap.add_argument("--contexts-root", type=Path,
+                    help="dry run only: contexts written by a dry-run forge (runs/dry_run/contexts/<run_id>)")
     a = ap.parse_args(argv)
-    if not a.dry_run and (a.arms or a.instances or a.repeats):
-        ap.error("--arms/--instances/--repeats are dry-run only; a real run follows the preregistration")
+    if not a.dry_run and (a.arms or a.instances or a.repeats or a.contexts_root):
+        ap.error("--arms/--instances/--repeats/--contexts-root are dry-run only; a real run follows the preregistration")
     cfg = load_config()
     rows, out = asyncio.run(run_test(cfg, a.env, dry_run=a.dry_run, arms=a.arms.split(",") if a.arms else None,
-                                     n_instances=a.instances, repeats=a.repeats))
+                                     n_instances=a.instances, repeats=a.repeats,
+                                     contexts_root=a.contexts_root))
     print(summarize(rows))
     print(f"\nwrote {out}")
     return 0
