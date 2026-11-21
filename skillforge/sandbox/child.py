@@ -75,11 +75,26 @@ def main() -> None:
         emit({"ok": False, "error_kind": "driver", "error": traceback.format_exc(limit=5)})
         return
 
+    # Linux: from here on no process can be created (macOS: the sandbox-exec profile does this).
+    # Installed after the trusted imports and before any policy code runs.
+    if sys.platform.startswith("linux"):
+        try:
+            from skillforge.sandbox import seccomp
+
+            seccomp.install()
+        except Exception:
+            emit({"ok": False, "error_kind": "driver",
+                  "error": "could not install the seccomp process filter:\n" + traceback.format_exc(limit=3)})
+            return
+
     try:
         policy = load_restricted(job["code"], "__policy__", "<policy>", job["allowed_imports"],
                                  job.get("extra_allowed_modules", []))
     except ImportError as e:
         emit({"ok": False, "error_kind": "import", "error": str(e)})
+        return
+    except MemoryError:
+        emit({"ok": False, "error_kind": "memory", "error": _policy_tb()})
         return
     except BaseException:
         emit({"ok": False, "error_kind": "crash", "error": _policy_tb()})
@@ -90,6 +105,8 @@ def main() -> None:
         emit({"ok": True, "result": result})
     except ImportError as e:
         emit({"ok": False, "error_kind": "import", "error": str(e)})
+    except MemoryError:  # Linux: RLIMIT_AS turns an allocation over the cap into MemoryError
+        emit({"ok": False, "error_kind": "memory", "error": _policy_tb()})
     except BaseException:
         emit({"ok": False, "error_kind": "crash", "error": _policy_tb()})
 

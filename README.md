@@ -11,6 +11,8 @@ See [SPEC.md](SPEC.md) for the full design and build phases.
 
 **Status:** all build phases (0–6) done; no real experiment has been run yet. Next: fill in prices and each env's `correct_threshold`, freeze `prereg/` per env and commit, then run the forge and the test (see [Phase 6 report](docs/phase6-report.md#whats-left-your-steps)). Reports: [Phase 0](docs/phase0-report.md), [1](docs/phase1-report.md), [2](docs/phase2-report.md), [3](docs/phase3-report.md), [4](docs/phase4-report.md), [5](docs/phase5-report.md), [6](docs/phase6-report.md).
 
+Policy code runs in an OS sandbox: `sandbox-exec` on macOS, bubblewrap plus a seccomp filter on Linux (`apt install bubblewrap`). Without one, real runs refuse to start.
+
 ```bash
 uv sync                                              # install (Python 3.11)
 uv run pytest                                        # tests

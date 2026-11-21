@@ -4,7 +4,11 @@ Layers (outermost is the real boundary):
   1. OS sandbox
        macOS: sandbox-exec profile: no network, writes only to a fresh temp dir,
               no reads of prereg/ or runs/ (test seeds and other arms' outputs).
-       Linux: `unshare -rn` (no network) + RLIMIT_AS when available.
+       Linux: bubblewrap (bwrap): new user/net/pid/ipc namespaces (no network), the filesystem
+              read-only, $HOME and /tmp hidden behind empty tmpfs except the repo and the Python
+              install, prereg/ and runs/ hidden, writes only to a fresh temp dir; RLIMIT_AS caps
+              memory; the child then installs a seccomp filter (sandbox/seccomp.py) that blocks
+              creating processes. `unshare` alone is NOT accepted: it isolates the network only.
   2. Resource limits: wall-clock timeout and an RSS watchdog (macOS ignores RLIMIT_AS,
      verified in Phase 0), both kill the whole process group.
   3. Minimal environment: no API keys or other secrets reach the child.
@@ -34,7 +38,7 @@ import psutil
 from skillforge import REPO_ROOT
 from skillforge.sandbox.static_check import check_policy_code
 
-Backend = Literal["sandbox-exec", "unshare", "none"]
+Backend = Literal["sandbox-exec", "bwrap", "none"]
 ErrorKind = Literal["static_check", "import", "timeout", "memory", "crash", "driver", "bad_output"]
 
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
@@ -64,14 +68,39 @@ class SandboxResult:
 def detect_backend() -> Backend:
     if sys.platform == "darwin" and os.path.exists(SANDBOX_EXEC):
         return "sandbox-exec"
-    if sys.platform.startswith("linux") and shutil.which("unshare"):
+    if sys.platform.startswith("linux") and shutil.which("bwrap"):
         try:
-            r = subprocess.run(["unshare", "-rn", "true"], capture_output=True, timeout=10)
+            r = subprocess.run(["bwrap", *_BWRAP_BASE, "true"], capture_output=True, timeout=10)
             if r.returncode == 0:
-                return "unshare"
+                return "bwrap"
         except Exception:
             pass
     return "none"
+
+
+# Namespaces and a read-only view of the whole filesystem; _bwrap_cmd layers the rest on top.
+_BWRAP_BASE = ["--unshare-all", "--die-with-parent", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"]
+
+
+def _bwrap_cmd(workdir: str) -> list[str]:
+    """bwrap applies mounts in order, so later mounts override earlier ones:
+    hide $HOME and /tmp, re-expose what the child needs (read-only), hide prereg/ and runs/
+    again (they sit inside the repo), then give the child its writable workdir."""
+    args = ["bwrap", *_BWRAP_BASE]
+    home = os.path.realpath(os.path.expanduser("~"))
+    for hidden in (home, "/tmp"):
+        if hidden != "/" and os.path.isdir(hidden):
+            args += ["--tmpfs", hidden]
+    for root in _readable_roots():
+        if os.path.isdir(root):
+            args += ["--ro-bind", root, root]
+    for d in ("prereg", "runs"):
+        p = os.path.realpath(REPO_ROOT / d)
+        if os.path.isdir(p):
+            args += ["--tmpfs", p]
+    wd = os.path.realpath(workdir)
+    args += ["--bind", wd, wd, "--chdir", wd, "--"]
+    return args
 
 
 def _sb_quote(path: str) -> str:
@@ -141,7 +170,7 @@ def run_policy(
     backend = backend or detect_backend()
     if backend == "none" and require_isolation:
         raise RuntimeError(
-            "No OS-level sandbox available (need macOS sandbox-exec or Linux unshare). "
+            "No OS-level sandbox available (need macOS sandbox-exec, or Linux bubblewrap: apt install bubblewrap). "
             "Pass require_isolation=False only for local debugging."
         )
 
@@ -170,8 +199,8 @@ def run_policy(
     preexec = None
     if backend == "sandbox-exec":
         cmd = [SANDBOX_EXEC, "-p", _macos_profile(workdir)] + cmd
-    elif backend == "unshare":
-        cmd = ["unshare", "-rn"] + cmd
+    elif backend == "bwrap":
+        cmd = _bwrap_cmd(workdir) + cmd
         mem = limits.memory_mb * 2**20
 
         def preexec():  # pragma: no cover - linux only
