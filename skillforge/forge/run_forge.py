@@ -71,7 +71,8 @@ async def run_forge(cfg: Config, env_name: str, *, dry_run: bool, contexts_root:
     env = env or make_env(env_name, cfg)
     client = make_client(cfg, env, dry_run)
     root = contexts_root or (cfg.runs_dir / "dry_run" / "contexts" / client.run_id if dry_run else CONTEXTS_DIR)
-    if (root / env_name).exists():
+    # contexts/<env>/U (an external tool's skill, imported before the forge) is not a forge result.
+    if any((root / env_name / n).exists() for n in ("C0", "C1", "B_docs", "forge.json")):
         raise ForgeFailed(f"{root / env_name} already exists; refusing to overwrite a forge result")
     work = (cfg.runs_dir / ("dry_run/forge" if dry_run else "forge") / client.run_id)
     work.mkdir(parents=True, exist_ok=True)

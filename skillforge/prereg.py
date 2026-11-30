@@ -49,6 +49,7 @@ ANALYSIS_PLAN = {
         "uplift": "C1 - A",
         "mentor_value": "C1 - C0",
         "beyond_context": "C1 - B_docs",
+        "vs_upskill": "C1 - U",
         "gap_to_frontier": "C1 - D",
     },
     "learning_curve": "C1 at skill snapshots v1, v3, v5",
