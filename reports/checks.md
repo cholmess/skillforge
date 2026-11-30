@@ -120,8 +120,8 @@ and still verifies.
 
 **Completed:**
 - Teacher solves: all 4 practice instances (12 Fable calls).
-- Skill v1: written and valid on the first attempt (`contexts/dedupe/C0/v1` and `C1/v1`, on
-  Person 5's machine only, not committed).
+- Skill v1: written and valid on the first attempt (`contexts/dedupe/C0/v1` and `C1/v1`,
+  committed as written by the forge; C0/v1 is a fixed copy of C1/v1).
 - Round 1 practice: all 8 Haiku results (C1@v1 and C0@v1 on 4 instances).
 
 **Not done:** skill v2 and v3 (no mentor rewrite finished), `forge.json`, the test run.
