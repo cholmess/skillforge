@@ -88,6 +88,7 @@ function HeadlineTable({ data }: { data: Results }) {
                 </tr>
               );
             const h = headline(r);
+            const dry = isDryRun(r);
             return (
               <tr key={e}>
                 <td>{ENV_TITLES[e]}</td>
@@ -95,10 +96,13 @@ function HeadlineTable({ data }: { data: Results }) {
                 <td className="num">{pctText(h.cost)}</td>
                 <td title={r.economics.break_even.reason ?? undefined}>{h.breakEven}</td>
                 <td>
-                  <span className={h.goal === "Yes" ? "verdict-pos" : h.goal === "No" ? "verdict-neg" : "muted"} style={{ fontWeight: 600 }}>
-                    {h.goal}
-                  </span>
-                  {isDryRun(r) && <span className="muted small"> (dry run, not a real result)</span>}
+                  {dry ? (
+                    <span className="muted">n/a (dry run)</span>
+                  ) : (
+                    <span className={h.goal === "Yes" ? "verdict-pos" : h.goal === "No" ? "verdict-neg" : "muted"} style={{ fontWeight: 600 }}>
+                      {h.goal}
+                    </span>
+                  )}
                 </td>
               </tr>
             );
