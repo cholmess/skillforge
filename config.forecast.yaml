@@ -97,9 +97,9 @@ experiment:
       correct_threshold: null   # score in [0, 1]; set before freezing
 
 runtime:
-  # Forecast cap. The ledger already holds 4.81 USD from the aborted first forge and paid runs
-  # are paused: raise this deliberately before any real run.
-  max_usd: 5.0
+  # No effective cap, at the owner's request (the field needs a number). Expected cost of the
+  # forge and test run is about 10-12 USD; the ledger already holds 4.81 USD from an aborted forge.
+  max_usd: 1000.0
   concurrency: 8
   eval_concurrency: 4
   max_retries: 6
