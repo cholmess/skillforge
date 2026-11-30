@@ -131,6 +131,7 @@ class DedupeEnv:
         return EvalResult(
             score=reference.score(m["S"], s_naive), valid=True,
             metrics={**m, "S_naive": s_naive, "household_merges": reference.household_merges(clusters, params),
+                     **{f"{k}_errors": v for k, v in reference.trap_errors(clusters, params).items()},
                      "n_clusters": len(set(clusters.values())), "n_flags": len(flags), **diag},
         )
 

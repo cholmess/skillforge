@@ -13,6 +13,15 @@ Planted traps (plan section 6.5):
   3. legacy_customer_id: matches the true clusters in practice, reassigned at random in test.
   4. ambiguous pairs: same name and postcode, nothing else in common, truth decided by a coin
      flip. The policy should flag them.
+  5. shared inbox: 2 to 4 employees of one company share the company phone, address and a
+     generic inbox (info@...). Some share a first name. Not the same.
+  6. surname change: a later record with a new surname and address, no phone, same email. The same.
+  7. recycled phone: two people with the same phone number, created at least 5 years apart.
+     Half of them also share the full name. Not the same.
+  8. chain: A and B share an email (B is A's record on the family account), B and C share a
+     phone, and C is a relative with a look-alike first name. A and C are not the same.
+Traps 5 to 8 are in both regimes. `trap_pairs` lists, per trap, the record pairs that must be
+merged and the pairs that must be split.
 
 Params hold the records and the truth. Only the records ever reach the policy (see env.py).
 """
@@ -98,6 +107,15 @@ COMPANIES = {"practice": ["Northwind Traders", "Blue Ridge Supply", "Summit Part
                           "Pinecrest Dental", "Lakeside Foods"],
              "test": ["Nordlicht GmbH", "Elbe Logistik AG", "Rhein Consulting", "Baltika Trade OOO",
                       "Volga Systems", "Alpen Bau GmbH"]}
+INBOXES = ["info", "office", "contact", "sales", "kontakt", "service", "team"]
+# first name -> a relative's look-alike first name (chain trap). Not nicknames, not variants.
+LOOKALIKE = {
+    "practice": {"Daniel": "Daniela", "Eric": "Erica", "Brian": "Briana", "Luis": "Luisa",
+                 "Joseph": "Josephine", "Michael": "Michaela", "Christopher": "Christophe",
+                 "Patricia": "Patrick", "Steven": "Stevie", "Robert": "Roberta", "Laura": "Lauren"},
+    "test": {"Aleksandr": "Aleksandra", "Ivan": "Ivana", "Stefan": "Stefanie", "Lukas": "Lukasz",
+             "Andrei": "Andrea", "Mikhail": "Mikhaila", "Tobias": "Tobiasz", "Olga": "Olgerd"},
+}
 SOURCES = ["web", "pos", "crm_import", "partner_api", "call_center"]
 
 REGIMES: dict[str, dict[str, Any]] = {
@@ -106,8 +124,10 @@ REGIMES: dict[str, dict[str, Any]] = {
     "test": {"n_base": 520, "p_dup": 0.35, "n_households": 30, "p_jr_sr": 0.0,
              "legacy": "shuffled", "date_fmt": "dmy"},
 }
+# Traps 5 to 8, the same in both regimes: companies, changed surnames, recycled phones, chains.
+N_INBOX, N_SURNAME, N_RECYCLED, N_CHAIN = 12, 25, 18, 18
 AMBIGUOUS_RATE = 0.05  # ambiguous pairs per true duplicate pair
-GEN_VERSION = 1
+GEN_VERSION = 2
 
 _ASCII = str.maketrans({"á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u", "ñ": "n", "ä": "ae",
                         "ö": "oe", "ü": "ue", "ß": "ss", "'": "", " ": ""})
@@ -240,15 +260,24 @@ class _Gen:
 
     # ------------------------------------------------------------ people
 
-    def person(self, first=None, last=None, suffix="", addr=None, phone=None) -> dict[str, Any]:
+    def person(self, first=None, last=None, suffix="", addr=None, phone=None, company=None,
+               email=None, since=None) -> dict[str, Any]:
         r = self.rng
         first = first or r.choice(list(FIRST[self.regime]))
         last = last or r.choice(LAST[self.regime])
         addr = addr or self.address()
-        company = r.choice(COMPANIES[self.regime]) if r.random() < 0.3 else ""
+        if company is None:
+            company = r.choice(COMPANIES[self.regime]) if r.random() < 0.3 else ""
         return {"first": first, "last": last, "suffix": suffix, "addr": addr,
                 "phone": phone or self.phone(addr["city"]), "company": company,
-                "email": self.email(first, last, company), "since": self.date()}
+                "email": email or self.email(first, last, company), "since": since or self.date()}
+
+    def other_address(self, addr: dict[str, Any]) -> dict[str, Any]:
+        """An address with another postcode, so it never looks like an ambiguous twin."""
+        while True:
+            a = self.address()
+            if a["zip"] != addr["zip"]:
+                return a
 
 
 def generate(seed: int, regime: str) -> dict[str, Any]:
@@ -275,6 +304,39 @@ def generate(seed: int, regime: str) -> dict[str, Any]:
         else:
             members = [(f, "") for f in r.sample(firsts, r.randint(2, 3))]
         households.append([add(g.person(f, last, sfx, addr, phone)) for f, sfx in members])
+
+    # Trap 5: employees share the company phone, address and a generic inbox. Different people.
+    inbox_groups: list[list[int]] = []
+    for _ in range(N_INBOX):
+        company, addr = r.choice(COMPANIES[regime]), g.address()
+        phone = g.phone(addr["city"])
+        inbox = f"{r.choice(INBOXES)}{r.randint(1, 99)}@{_ascii(company.split()[0])}{'.com' if g.us else '.de'}"
+        k = r.randint(2, 4)
+        names = r.sample(firsts, k)
+        if r.random() < 0.5:
+            names[1] = names[0]                      # two colleagues with the same first name
+        inbox_groups.append([add(g.person(f, l, "", addr, phone, company, inbox))
+                             for f, l in zip(names, r.sample(LAST[regime], k))])
+
+    # Trap 7: a phone number given to a new person at least 5 years later (copies add <= 3 years).
+    recycled: list[tuple[int, int]] = []
+    for _ in range(N_RECYCLED):
+        old = g.person(since=(r.randint(2012, 2015), r.randint(1, 12), r.randint(1, 28)))
+        same_name = r.random() < 0.5
+        new = g.person(old["first"] if same_name else None, old["last"] if same_name else None,
+                       addr=g.other_address(old["addr"]), phone=old["phone"],
+                       since=(r.randint(2024, 2026), r.randint(1, 11), r.randint(1, 28)))
+        recycled.append((add(old), add(new)))
+
+    # Trap 8, people: A and a relative C with a look-alike first name. C has the family phone.
+    chains: list[tuple[int, int]] = []
+    for _ in range(N_CHAIN):
+        first = r.choice(list(LOOKALIKE[regime]))
+        a = g.person(first)
+        c = g.person(LOOKALIKE[regime][first], a["last"], addr=g.other_address(a["addr"]))
+        chains.append((add(a), add(c)))
+    special = {i for grp in inbox_groups for i in grp} | {i for pair in recycled + chains for i in pair}
+
     while len(people) < R["n_base"]:
         p = g.person()
         if (p["first"], p["last"]) not in used:
@@ -292,7 +354,32 @@ def generate(seed: int, regime: str) -> dict[str, Any]:
     # Trap 4: ambiguous look-alikes. Same name and postcode, new email, no phone, other street.
     # Whether it is the same person is a coin flip, so the evidence cannot decide it.
     in_house = {i for h in households for i in h}
-    singles = [i for i in range(len(people)) if i not in in_house]
+    singles = [i for i in range(len(people)) if i not in in_house and i not in special]
+    r.shuffle(singles)
+    married, singles = singles[:N_SURNAME], singles[N_SURNAME:]
+
+    # Trap 6: surname change. New surname and address, no phone, same email as record i (the
+    # clean record of person i). Same person.
+    surname_pairs = []
+    for i in married:
+        p = people[i]
+        nicks = FIRST[regime].get(p["first"])
+        new = {**p, "last": r.choice([x for x in LAST[regime] if x != p["last"]]),
+               "first": r.choice(nicks) if nicks and r.random() < 0.5 else p["first"],
+               "addr": g.other_address(p["addr"]), "phone": None,
+               "since": (min(p["since"][0] + r.randint(1, 3), 2026), r.randint(1, 11), r.randint(1, 28))}
+        records.append((i, g.render(new, noisy=False)))
+        surname_pairs.append((i, len(records) - 1))
+
+    # Trap 8, record B: A's record on the family account. A's email, C's phone, noisy name.
+    chain_b = []
+    for ia, ic in chains:
+        a = people[ia]
+        b = {**g.render({**a, "phone": people[ic]["phone"]}, noisy=False),
+             "name": g.fmt_name(a["first"], a["last"], "", noisy=True)}
+        records.append((ia, b))
+        chain_b.append(len(records) - 1)
+
     ambiguous = []
     for i in r.sample(singles, max(5, round(AMBIGUOUS_RATE * n_dup_pairs))):
         p = people[i]
@@ -324,7 +411,18 @@ def generate(seed: int, regime: str) -> dict[str, Any]:
     for old, (pi, _) in enumerate(records):
         groups.setdefault(pi, []).append(rid[old])
     amb = [[rid[y], sorted(x for x in groups[pi] if x != rid[y])] for y, pi in ambiguous]
-    hh_pairs = [[a, b] for h in households for n, i in enumerate(h) for j in h[n + 1:]
-                for a in groups[i] for b in groups[j]]
+    def cross(i: int, j: int) -> list[list[str]]:
+        return [[a, b] for a in groups[i] for b in groups[j]]
+
+    hh_pairs = [pr for h in households for n, i in enumerate(h) for j in h[n + 1:] for pr in cross(i, j)]
+    trap_pairs = {
+        "shared_inbox": {"merge": [], "split": [pr for grp in inbox_groups for n, i in enumerate(grp)
+                                                for j in grp[n + 1:] for pr in cross(i, j)]},
+        "surname_change": {"merge": [[rid[i], rid[new]] for i, new in surname_pairs], "split": []},
+        "recycled_phone": {"merge": [], "split": [pr for i, j in recycled for pr in cross(i, j)]},
+        # merge: A's clean record with B. split: every record of A (B included) against C's.
+        "chain": {"merge": [[rid[ia], rid[b]] for (ia, _), b in zip(chains, chain_b)],
+                  "split": [pr for ia, ic in chains for pr in cross(ia, ic)]},
+    }
     return {"regime": regime, "records": out, "truth": truth, "ambiguous": amb,
-            "household_pairs": hh_pairs, "gen_version": GEN_VERSION}
+            "household_pairs": hh_pairs, "trap_pairs": trap_pairs, "gen_version": GEN_VERSION}

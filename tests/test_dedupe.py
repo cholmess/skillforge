@@ -50,7 +50,7 @@ def test_no_leak_task_spec_api_docs_and_solver_input(env, monkeypatch):
     assert all(set(r) == set(SOLVER_FIELDS) for r in sent["records"])  # exactly the public fields
     assert sorted(r["id"] for r in sent["records"]) == sorted(p["truth"])
     for text in (env.task_spec(inst), env.api_docs(), json.dumps(sent)):
-        for word in ("truth", '"ambiguous"', "household_pairs", "gen_version", str(seed)):
+        for word in ("truth", '"ambiguous"', "household_pairs", "trap_pairs", "gen_version", str(seed)):
             assert word not in text
         assert json.dumps(p["truth"]) not in text and json.dumps(p["ambiguous"]) not in text
 
@@ -70,7 +70,8 @@ def test_generation_deterministic_and_regimes_shift(practice, test_inst):
     assert gen.generate(1001, "practice") != practice
     pr = [r["phone"] for r in practice["records"] if r["phone"]]
     te = [r["phone"] for r in test_inst["records"] if r["phone"]]
-    assert not any("49" in x[:5] for x in pr) and all(("49" in x[:5]) or x.startswith("0") for x in te)
+    de = ("+49", "0")  # "49" in x[:5] also matched US numbers such as 1-614-9...
+    assert not any(x.startswith(de) for x in pr) and all(x.startswith(de) for x in te)
     assert practice["records"][0]["created_at"][4] == "-" and test_inst["records"][0]["created_at"][2] == "."
 
 
@@ -121,6 +122,80 @@ def test_legacy_id_matches_truth_in_practice_only(practice, test_inst):
     assert _legacy_agreement(test_inst) < 0.9
 
 
+# ----------------------------------------------------------------- traps 5 to 8, both regimes
+
+
+@pytest.fixture(params=["practice", "test"])
+def inst(request, practice, test_inst):
+    p = practice if request.param == "practice" else test_inst
+    return p, {r["id"]: r for r in p["records"]}
+
+
+def _digits(r):
+    return "".join(c for c in r["phone"] if c.isdigit())[-7:]
+
+
+def _year(r):
+    return next(int(t) for t in r["created_at"].replace(".", "-").split("-") if len(t) == 4)
+
+
+def test_trap_shared_inbox_employees_are_different_people(inst):
+    p, by = inst
+    split = p["trap_pairs"]["shared_inbox"]["split"]
+    assert split and all(p["truth"][a] != p["truth"][b] for a, b in split)
+    owners = {}
+    for r in p["records"]:
+        if r["email"].split("@")[0].rstrip("0123456789") in gen.INBOXES:
+            owners.setdefault(r["email"], set()).add(p["truth"][r["id"]])
+    assert len(owners) >= gen.N_INBOX - 1                  # one inbox ...
+    assert all(2 <= len(v) <= 4 for v in owners.values())  # ... for 2 to 4 different employees
+    assert any(_digits(by[a]) and _digits(by[a]) == _digits(by[b]) for a, b in split)  # and one phone
+    same_first = [1 for a, b in split if by[a]["name"].split()[0] == by[b]["name"].split()[0]]
+    assert same_first                                      # some colleagues share a first name
+
+
+def test_trap_surname_change_is_the_same_person(inst):
+    p, by = inst
+    merge = p["trap_pairs"]["surname_change"]["merge"]
+    assert len(merge) == gen.N_SURNAME
+    for old, new in merge:
+        a, b = by[old], by[new]
+        assert p["truth"][old] == p["truth"][new]
+        assert a["email"] == b["email"] and b["phone"] == ""
+        assert a["name"].split()[-1] != b["name"].split()[-1] and a["address"] != b["address"]
+
+
+def test_trap_recycled_phone_is_two_people_five_years_apart(inst):
+    p, by = inst
+    split = p["trap_pairs"]["recycled_phone"]["split"]
+    assert all(p["truth"][a] != p["truth"][b] for a, b in split)
+    assert all(abs(_year(by[a]) - _year(by[b])) >= 5 for a, b in split)
+    shared = [(a, b) for a, b in split if _digits(by[a]) and _digits(by[a]) == _digits(by[b])]
+    assert len(shared) >= gen.N_RECYCLED
+    assert any(by[a]["name"] == by[b]["name"] for a, b in shared)  # some even share the name
+
+
+def test_trap_chain_keeps_a_and_c_apart(inst):
+    p, by = inst
+    t = p["trap_pairs"]["chain"]
+    assert len(t["merge"]) == gen.N_CHAIN
+    assert all(p["truth"][x] != p["truth"][c] for x, c in t["split"])       # A (and B) vs C
+    for a, b in t["merge"]:
+        assert p["truth"][a] == p["truth"][b] and by[a]["email"] == by[b]["email"]  # A-B: email
+        assert _digits(by[a]) != _digits(by[b])
+        cs = [c for x, c in t["split"] if x == b and _digits(by[c]) == _digits(by[b])]
+        assert cs                                                           # B-C: phone
+        assert all([a, c] in t["split"] for c in cs)                        # A-C: apart
+
+
+def test_trap_errors_metric(practice):
+    assert set(ref.trap_errors(practice["truth"], practice).values()) == {0}
+    everything = ref.trap_errors({i: 0 for i in practice["truth"]}, practice)
+    assert everything == {k: len(t["split"]) for k, t in practice["trap_pairs"].items()}
+    nothing = ref.trap_errors({i: i for i in practice["truth"]}, practice)
+    assert nothing == {k: len(t["merge"]) for k, t in practice["trap_pairs"].items()}
+
+
 # ----------------------------------------------------------------- scoring
 
 
@@ -168,6 +243,8 @@ def test_reference_policy_beats_naive_and_is_fast(practice):
     assert time.time() - t < 10
     m = ref.combined({k: str(v) for k, v in out["clusters"].items()}, [list(f) for f in out["flags"]], practice)
     assert ref.score(m["S"], ref.naive_S(practice)) > 0.4
+    errs = ref.trap_errors(out["clusters"], practice)
+    assert errs["shared_inbox"] == errs["surname_change"] == errs["recycled_phone"] == 0, errs
 
 
 def test_reference_policy_and_api_use_only_allowed_imports():

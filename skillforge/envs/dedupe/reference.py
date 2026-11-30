@@ -75,3 +75,10 @@ def score(S: float, S_naive: float) -> float:
 def household_merges(clusters: dict[str, Any], params: dict[str, Any]) -> int:
     """Trap 1 metric: household member pairs (different people) put in the same cluster."""
     return sum(clusters[a] == clusters[b] for a, b in params["household_pairs"])
+
+
+def trap_errors(clusters: dict[str, Any], params: dict[str, Any]) -> dict[str, int]:
+    """Traps 5 to 8 metric: per trap, pairs that had to be merged or split and were not."""
+    return {name: sum(clusters[a] != clusters[b] for a, b in t["merge"])
+            + sum(clusters[a] == clusters[b] for a, b in t["split"])
+            for name, t in params["trap_pairs"].items()}

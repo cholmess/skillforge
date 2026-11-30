@@ -24,6 +24,8 @@ NICK = {"bob": "robert", "rob": "robert", "bill": "william", "will": "william", 
         "vanya": "ivan", "sveta": "svetlana", "tanya": "tatiana", "andryusha": "andrei",
         "kathi": "katharina", "matze": "matthias", "tobi": "tobias"}
 SUFFIXES = {"jr", "sr"}
+INBOXES = ("info", "office", "contact", "sales", "kontakt", "service", "team", "mail", "hello")
+RECYCLE_YEARS = 5   # same phone, created this many years apart: the number changed hands
 STREET = {"street": "st", "avenue": "ave", "av": "ave", "road": "rd", "boulevard": "blvd",
           "strasse": "str", "strase": "str", "stra": "str", "platz": "pl"}
 
@@ -46,42 +48,47 @@ def dice(a, b):
     return 2 * len(x & y) / (len(x) + len(y))
 
 
-def first_sim(a, b):
-    a, b = NICK.get(a, a), NICK.get(b, b)
-    return 1.0 if a == b else dice(a, b)
-
-
 class Policy:
     def prep(self, r):
         raw = r.name.lower().translate(FOLD).split()
         suffix = next((t for t in raw if t in SUFFIXES), "")
-        toks = [norm(t) for t in raw if t not in SUFFIXES]
+        # Nicknames first: norm() would turn "sue" into "su" and "kolya" into "kolia".
+        toks = [norm(NICK.get(t, t)) for t in raw if t not in SUFFIXES]
         if "," in r.name or (r.name.split()[0].isupper() and not r.name.isupper()):
             toks = toks[1:] + toks[:1]                       # "Last, First" or "LAST First"
         digits = "".join(c for c in r.phone if c.isdigit())
         addr = [STREET.get(t, t) for t in norm(r.address).split()]
         zips = [t for t in addr if t.isdigit() and len(t) == 5]
+        email = r.email.strip().lower()
+        if email.split("@")[0].rstrip("0123456789") in INBOXES:
+            email = ""                                        # shared inbox: says nothing about the person
+        year = next((int(t) for t in r.created_at.replace(".", "-").split("-") if len(t) == 4), 0)
         return {"first": toks[0] if toks else "", "last": " ".join(toks[1:]), "suffix": suffix,
-                "email": r.email.strip().lower(), "phone": digits[-7:] if len(digits) >= 7 else "",
+                "email": email, "phone": digits[-7:] if len(digits) >= 7 else "", "year": year,
                 "addr": " ".join(sorted(addr)), "zip": zips[0] if zips else "", "toks": toks}
 
     def compare(self, a, b):
-        """'merge', 'flag' or None."""
-        straight = first_sim(a["first"], b["first"]) + dice(a["last"], b["last"])
-        crossed = first_sim(a["first"], b["last"]) + dice(a["last"], b["first"])
+        """'strong' (email), 'merge', 'flag', 'cannot' (known to be different people) or None."""
+        straight = dice(a["first"], b["first"]) + dice(a["last"], b["last"])
+        crossed = dice(a["first"], b["last"]) + dice(a["last"], b["first"])
         if crossed > straight:
-            fn, ln = first_sim(a["first"], b["last"]), dice(a["last"], b["first"])
+            fn, ln = dice(a["first"], b["last"]), dice(a["last"], b["first"])
         else:
-            fn, ln = first_sim(a["first"], b["first"]), dice(a["last"], b["last"])
+            fn, ln = dice(a["first"], b["first"]), dice(a["last"], b["last"])
         email = a["email"] and a["email"] == b["email"]
         phone = a["phone"] and a["phone"] == b["phone"]
         addr = dice(a["addr"], b["addr"])
         if a["suffix"] != b["suffix"] and a["suffix"] and b["suffix"]:
-            return None                                       # Sr. and Jr.
+            return "cannot"                                   # Sr. and Jr.
         if fn < 0.5 and ln > 0.7 and (phone or addr > 0.7):
-            return None                                       # household
+            return "cannot"                                   # household
+        x, y = sorted((a["first"], b["first"]), key=len)
+        if x != y and len(x) > 2 and y.startswith(x) and ln > 0.7:
+            return "cannot"                                   # Daniel / Daniela: relatives, not a typo
         if email and fn >= 0.5:
-            return "merge"
+            return "strong"                                   # also covers a changed surname
+        if phone and addr < 0.9 and abs(a["year"] - b["year"]) >= RECYCLE_YEARS:
+            return "cannot"                                   # recycled number
         if ln >= 0.7 and fn >= 0.6 and (phone or addr >= 0.6):
             return "merge"
         if ln >= 0.9 and fn >= 0.9 and a["zip"] and a["zip"] == b["zip"] and not phone and not email:
@@ -104,7 +111,7 @@ class Policy:
                 x = parent[x]
             return x
 
-        seen, flags = set(), []
+        seen, flags, edges = set(), [], []
         for members in blocks.values():
             if len(members) > 300:                            # ponytail: skip giant blocks
                 continue
@@ -114,10 +121,19 @@ class Policy:
                         continue
                     seen.add((i, j))
                     v = self.compare(P[i], P[j])
-                    if v == "merge":
-                        parent[find(i)] = find(j)
+                    if v in ("strong", "merge"):
+                        edges.append((v != "strong", i, j))
                     elif v == "flag":
                         flags.append((records[i].id, records[j].id))
+        # Email links first. A link is dropped when it would put two records that cannot be the
+        # same person into one cluster (A-B by email, B-C by phone, A and C are relatives).
+        group = {i: [i] for i in range(len(P))}
+        for _, i, j in sorted(edges):
+            a, b = find(i), find(j)
+            if a == b or any(self.compare(P[x], P[y]) == "cannot" for x in group[a] for y in group[b]):
+                continue
+            parent[a] = b
+            group[b] += group.pop(a)
         clusters = {r.id: find(i) for i, r in enumerate(records)}
         flags = [f for f in flags if clusters[f[0]] != clusters[f[1]]]
         return {"clusters": clusters, "flags": flags}
