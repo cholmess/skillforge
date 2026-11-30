@@ -23,7 +23,7 @@ from pathlib import Path  # noqa: E402
 from skillforge.arms import ArmSpec  # noqa: E402
 from skillforge.arms.context import CONTEXTS_DIR  # noqa: E402
 from skillforge.config import Config, load_config  # noqa: E402
-from skillforge.envs import make_env  # noqa: E402
+from skillforge.envs import ENV_NAMES, make_env  # noqa: E402
 from skillforge.harness.common import make_client, resolve_arms  # noqa: E402
 from skillforge.harness.runner import Job, public_seed, run_dir, run_jobs, summarize  # noqa: E402
 
@@ -62,7 +62,7 @@ async def run_practice(cfg: Config, env_name: str, arms: list[str], *, instances
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--env", required=True, choices=["overcooked", "jobshop"])
+    ap.add_argument("--env", required=True, choices=ENV_NAMES)
     ap.add_argument("--arms", help="comma-separated (default: all arms in a dry run; required otherwise)")
     ap.add_argument("--instances", help="comma-separated practice instance indices (dry-run default: 0)")
     ap.add_argument("--repeats", type=int, help="repeats per arm x instance (default 1)")
