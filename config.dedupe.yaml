@@ -89,7 +89,9 @@ experiment:
     dedupe:
       n_practice: 10
       n_test: 10
-      correct_threshold: null   # score in [0, 1]; set before freezing
+      # 0.3: about halfway between the naive email baseline (0.00 on all 10 practice instances)
+      # and the hand-written reference policy (mean 0.57, min 0.50). Set on practice data only.
+      correct_threshold: 0.3
 
 runtime:
   max_usd: 100.0             # dedupe cap (Person 5)
