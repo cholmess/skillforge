@@ -62,7 +62,7 @@ async def run_practice(cfg: Config, env_name: str, arms: list[str], *, instances
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--env", required=True, choices=["overcooked", "jobshop"])
+    ap.add_argument("--env", required=True, choices=["overcooked", "jobshop", "forecast"])
     ap.add_argument("--arms", help="comma-separated (default: all arms in a dry run; required otherwise)")
     ap.add_argument("--instances", help="comma-separated practice instance indices (dry-run default: 0)")
     ap.add_argument("--repeats", type=int, help="repeats per arm x instance (default 1)")

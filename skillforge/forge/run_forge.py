@@ -126,7 +126,7 @@ async def run_forge(cfg: Config, env_name: str, *, dry_run: bool, contexts_root:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--env", required=True, choices=["overcooked", "jobshop"])
+    ap.add_argument("--env", required=True, choices=["overcooked", "jobshop", "forecast"])
     ap.add_argument("--dry-run", action="store_true", help="mock model; contexts go to runs/dry_run/contexts/")
     a = ap.parse_args(argv)
     out = asyncio.run(run_forge(load_config(), a.env, dry_run=a.dry_run))

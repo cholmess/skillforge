@@ -50,9 +50,17 @@ class JobshopConfig(_Strict):
     correct_threshold: float | None = None
 
 
+class ForecastConfig(_Strict):
+    n_practice: int = 10
+    n_test: int = 10
+    # Score is in [0, 1]. Set before freezing.
+    correct_threshold: float | None = None
+
+
 class EnvsConfig(_Strict):
     overcooked: OvercookedConfig
     jobshop: JobshopConfig
+    forecast: ForecastConfig
 
 
 class ForgeConfig(_Strict):

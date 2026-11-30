@@ -22,7 +22,7 @@ from skillforge.prereg import PreregError, freeze, verify  # noqa: E402
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--env", required=True, choices=["overcooked", "jobshop"])
+    ap.add_argument("--env", required=True, choices=["overcooked", "jobshop", "forecast"])
     ap.add_argument("--config", default=None)
     ap.add_argument("--verify", action="store_true", help="check the existing freeze instead of creating one")
     args = ap.parse_args()

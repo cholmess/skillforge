@@ -39,7 +39,7 @@ async def build(env_name: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--env", required=True, choices=["overcooked", "jobshop"])
+    ap.add_argument("--env", required=True, choices=["overcooked", "jobshop", "forecast"])
     asyncio.run(build(ap.parse_args(argv).env))
     return 0
 

@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
 __all__ = ["Environment", "EvalResult", "Instance", "ENV_NAMES", "make_env"]
 
-ENV_NAMES = ("overcooked", "jobshop")
+ENV_NAMES = ("overcooked", "jobshop", "forecast")
 
 
 def make_env(name: str, cfg: "Config", **kw) -> Environment:

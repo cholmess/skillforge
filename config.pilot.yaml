@@ -38,8 +38,10 @@ experiment:
     # layouts are never in the test set.
     round_instances:
       overcooked: [0, 1, 2, 3]
+      forecast: [0, 1, 2, 3]
     validation_instances:
       overcooked: [0, 1, 2]
+      forecast: [0, 1, 2]
     snippet_max_lines: 25
     package_max_code_lines: 120
     max_attempts: 3
@@ -60,6 +62,10 @@ experiment:
       n_practice: 10
       n_test: 10
       cpsat_time_limit_s: 60
+      correct_threshold: null
+    forecast:
+      n_practice: 10
+      n_test: 10
       correct_threshold: null
 
 runtime:

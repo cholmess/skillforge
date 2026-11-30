@@ -70,7 +70,7 @@ async def run_test(cfg: Config, env_name: str, *, dry_run: bool, arms: list[str]
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--env", required=True, choices=["overcooked", "jobshop"])
+    ap.add_argument("--env", required=True, choices=["overcooked", "jobshop", "forecast"])
     ap.add_argument("--dry-run", action="store_true", help="mock model, stand-in seeds, no API calls")
     ap.add_argument("--arms", help="dry run only: comma-separated subset")
     ap.add_argument("--instances", type=int, help="dry run only: number of instances (default 1)")
