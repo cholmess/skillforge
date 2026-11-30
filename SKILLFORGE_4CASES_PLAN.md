@@ -29,12 +29,14 @@ Goal: reach the Monday Nov 30 hackathon with the hypothesis tested in 4 differen
 | 2 | Job-shop | Person 2 | **built** | EDD rule | best of CP-SAT with hindsight and the best rule |
 | 3 | Demand forecasting | Person 3 | to build | naive seasonal baseline | gradient boosting with the right features |
 | 4 | Invoices | Person 4 | to build | simple regex extractor | ground truth, known by construction |
+| 5 | Customer dedup + cross-case checks | Person 5 | to build | exact match on lowercased email | ground truth, known by construction |
 
 - **Person 1** runs Overcooked and coordinates the final report.
 - **Persons 2, 3 and 4 carry the same weight.** Each has a build task of similar size and then runs their case end to end, on the same calendar:
   - **Person 2:** the core PR (section 3), which touches as many files as a new env, plus job-shop, which is already built and only needs to be frozen, forged and run.
   - **Person 3:** build the forecasting env and run it.
   - **Person 4:** build the invoices env and run it.
+- **Person 5** builds a small dedup env and runs it, plus the cross-case checks (sections 6.5 and 6.6).
 
 ---
 
@@ -69,6 +71,7 @@ Until that PR lands, Persons 3 and 4 develop in their own folders as usual: `ski
 | 2 | the core PR, `skillforge/envs/jobshop/` and `tests/test_jobshop.py` |
 | 3 | `skillforge/envs/forecast/`, `tests/test_forecast.py` |
 | 4 | `skillforge/envs/invoices/`, `tests/test_invoices.py` |
+| 5 | `skillforge/envs/dedupe/`, `tests/test_dedupe.py`, `scripts/checks/` and `reports/checks.md` |
 
 Each person also has their own `config.<env>.yaml` (an exact copy of `config.pilot.yaml` where only their env block and `runtime.max_usd` change) and their own `reports/<env>.*` files.
 
@@ -157,6 +160,49 @@ Job-shop has its own tests (29) and uses nothing from the harness that is not al
 **Score:** per-field F1 with amounts exact to the cent, plus precision and recall of the `flags`, combined into a value between 0 and 1. The reference is the ground truth known by construction; the baseline is a simple regex extractor, reported as context. The ground truth never appears in `task_spec`, in `api_docs` or in the `params` visible to the solver.
 
 **What the course should teach:** locale rules, arithmetic checks and when to flag instead of guess. The package's `validators.py` can carry the sum check.
+
+### 6.5 Customer dedup / entity resolution (Person 5)
+
+**Task:** the policy receives a CRM export (name, email, phone, address, company, `created_at`, `source_system`, `legacy_customer_id`) and decides which records are the same real-world customer. Interface: `Policy.resolve(records) -> dict` with `clusters` (record id to cluster id) and `flags` (record pairs it considers ambiguous).
+
+**Scale (kept small on purpose):** about **1,000 records per instance**. Comparing all pairs is roughly 500 thousand comparisons, which is too slow in pure Python within `timeout_s` 60. The policy has to use blocking (only compare records that share a key, for example a normalized surname or postcode).
+
+**Generator (hidden seed):** draws real customers, then creates 1 to 4 noisy copies of some of them. Practice regime: one country's name, address and phone formats. **Test regime:** formats from a country never seen in practice (transliterated names, different address order, different phone prefixes).
+
+**Planted traps (7, plus flags):**
+1. Same household, different people: shared address and phone, different first names. Must **not** be merged.
+2. Typos, swapped first and last name, nicknames (Bob/Robert), old versus new email. **Must** be merged.
+3. A column that leaks the answer: `legacy_customer_id` matches the true clusters in practice but is reassigned at random in the test.
+4. About 5% of pairs are genuinely ambiguous. The policy must put them in `flags` and not guess.
+5. Shared company inbox: 2 to 4 employees of one company share the company phone, the address and a generic inbox (`info@...`). Some share a first name. Must **not** be merged.
+6. Surname change after marriage: a later record with a new surname and a new address, no phone, same email. **Must** be merged.
+7. Recycled phone number: two different people with the same phone, `created_at` at least 5 years apart. Half of them also share the full name. Must **not** be merged.
+8. Chain: A and B share an email (B is A's record on the shared family account), B and C share a phone, and C is a relative with a look-alike first name (Daniel / Daniela). A and C must stay apart, so the policy cannot merge link by link.
+
+Traps 5 to 8 are in both regimes, with the same counts (12 companies, 25 surname changes, 18 recycled phones, 18 chains per instance).
+
+**Score:** `S = 0.8 × B-cubed F1 (clusters) + 0.2 × F1 of flags`. Normalized as `(S − S_naive) / max(1 − S_naive, ε)` and clipped to [0, 1]. The reference is the ground truth known by construction; the naive baseline merges only records with the same lowercased email. As secondary metrics in `EvalResult.metrics`: how many household pairs were wrongly merged, and the wrong pairs per trap for traps 5 to 8 (`shared_inbox_errors`, `surname_change_errors`, `recycled_phone_errors`, `chain_errors`).
+
+**No-leak test:** cluster ids, generator seeds and trap labels never appear in `task_spec`, `api_docs` or the `params` visible to the solver.
+
+**What the course should teach:** normalization (case, accents, phone formats), blocking, when NOT to merge (households, Jr./Sr., colleagues on a shared inbox, a recycled phone), that a shared email or phone is not always the same person and a different surname is not always a different person, checking the whole cluster before a merge (chains), not trusting legacy ids, and when to flag instead of guess.
+
+### 6.6 Cross-case checks (Person 5)
+
+Person 5 also checks all cases, so that no owner is the only one checking their own work. Checks **report** problems to the group; they never block a run and never edit another person's files. Findings go in `reports/checks.md`.
+
+| Check | When | How |
+|-------|------|-----|
+| Course review | Sat 28, as each forge finishes | `scripts/checks/course_lint.py` checks the 25-line and 120-line limits, then a manual read: hints and snippets only, no complete policy |
+| Leak tests | before the test runs | re-run every env's no-leak test from a clean checkout, not only the owner's machine |
+| Budget watch | during the forge | `scripts/checks/budget.py` reads each person's `runs/calls.jsonl` and warns at 70% of the cap |
+| Config identity | Sun 29, before `analysis/build.py` | `scripts/checks/config_identity.py` diffs the shared `experiment` sections of all config files, to support Person 1's comparison (section 4) |
+
+**Setup needed from the core PR (Person 2):** register `dedupe` the same way as the other envs (`ENV_NAMES`, `--env` choices, `ENVS` in `analysis/build.py`), a `DedupeConfig` model, a `dedupe` entry in `config.yaml` / `config.pilot.yaml` with `correct_threshold: null`, and `unicodedata` + `difflib` in `allowed_imports`. Person 5 hands this list to Person 2 and edits no shared file.
+
+**Own files:** `skillforge/envs/dedupe/`, `tests/test_dedupe.py`, `scripts/checks/`, `reports/checks.md`, `config.dedupe.yaml`. Branch `env/dedupe`. No fixed budget cap: runs on Person 5's own API key. If cuts are needed, dedup goes right after forecasting; the checks are never cut.
+
+**Independence:** the dedup env, the dry runs and the check scripts are built without waiting for anyone. Leak tests for Overcooked and job-shop can run now. The only things that wait are: env registration in the core PR (Person 2), the course review (needs forged courses) and the leak tests for forecasting and invoices (need those envs built).
 
 ---
 
@@ -256,3 +302,11 @@ Each owner also delivers a one-page `reports/<env>.md`: the table, a replay of a
 - [ ] course forged and reviewed by hand, with no complete solutions
 - [ ] arms A, C0, C1 and D run on the hidden test
 - [ ] run folder delivered, plus `reports/<env>.md`
+
+**Cross-case checks (Person 5):**
+
+- [ ] course review done for every forged course
+- [ ] no-leak tests re-run for all envs from a clean checkout
+- [ ] budget watched during every forge
+- [ ] config identity check passed before `analysis/build.py`
+- [ ] findings written in `reports/checks.md`

@@ -1,0 +1,128 @@
+# SkillForge, customer dedup (Person 5).
+#
+#   SKILLFORGE_CONFIG=config.dedupe.yaml uv run python -m skillforge.forge.run_forge --env dedupe --dry-run
+#   SKILLFORGE_CONFIG=config.dedupe.yaml uv run python -m skillforge.harness.run_test --env dedupe --dry-run
+#
+# Exact copy of config.pilot.yaml except: teacher_model is claude-fable-5-2 (on purpose, see
+# reports/checks.md) and runtime.max_usd is 100.
+
+experiment:
+  teacher_model: claude-fable-5-2   # teacher, mentor and arm D (Fable cold)
+  student_model: claude-haiku-5-5
+
+  effort:
+    student: medium
+    competitor: high
+    teacher: high
+    mentor: high
+
+  refusal_fallbacks: false
+  max_tokens: 32000
+  max_tool_calls: 3          # cost: one fewer run_dev turn per solve
+  repeats: 1
+  arms: [A, C0, C1, D]       # B_docs is not part of the pilot
+  mentor_rounds: 2           # v1 -> v3
+  skill_snapshots: [1, 3]
+
+  practice_seed_base: 1000
+
+  sandbox:
+    timeout_s: 60
+    memory_mb: 1024
+    allowed_imports: [math, collections, heapq, itertools, numpy, functools, typing, dataclasses, enum, bisect, re, json, decimal, datetime, statistics, unicodedata, difflib]
+
+  forge:
+    # Practice instances: 0-3 generated (corridor, ring, split, corridor), 4-8 package layouts
+    # (cramped_room, asymmetric_advantages, coordination_ring, counter_circuit, forced_coordination).
+    # Test layouts come from the separate TEST_FAMILIES generators on hidden seeds; package
+    # layouts are never in the test set.
+    round_instances:
+      overcooked: [0, 1, 2, 3]
+      jobshop: [0, 1, 2, 3, 4, 5]
+      forecast: [0, 1, 2, 3]
+      invoices: [0, 1, 2, 3, 4, 5]
+      dedupe: [0, 1, 2, 3]
+    validation_instances:
+      overcooked: [0, 1, 2]
+      jobshop: [0, 1, 2]
+      forecast: [0, 1, 2]
+      invoices: [0, 1, 2]
+      dedupe: [0, 1, 2]
+    # Cost: the teacher solves only these practice instances before writing v1 (without an
+    # entry it would solve all of them). Must include validation_instances.
+    teacher_instances:
+      overcooked: [0, 1, 2, 3, 4]
+      jobshop: [0, 1, 2, 3, 4, 5]
+      forecast: [0, 1, 2, 3]
+      invoices: [0, 1, 2, 3, 4, 5]
+      dedupe: [0, 1, 2, 3]
+    snippet_max_lines: 25
+    package_max_code_lines: 120
+    max_attempts: 3
+    skill_max_tokens: 12000
+
+  envs:
+    overcooked:
+      horizon: 400
+      episode_seeds: 3
+      n_practice_generated: 4
+      n_test: 5
+      # Score = mean soups per 400-step episode. 3.5 is just above the most the partner delivers
+      # alone (policy that only STAYs) on any test-family layout (3.0 on corridor_long), so doing
+      # nothing never counts as correct; the hand-written reference policy clears it on 6 of 10
+      # stand-in test-family layouts (median 4.0). See docs/pilot-report.md.
+      correct_threshold: 3.5
+    jobshop:
+      n_practice: 10
+      n_test: 10
+      cpsat_time_limit_s: 60
+      correct_threshold: null   # score in [0, 1]; set before freezing
+    forecast:
+      n_practice: 10
+      n_test: 10
+      correct_threshold: null   # score in [0, 1]; set before freezing
+    invoices:
+      n_practice: 10
+      n_test: 10
+      batch_size: 25
+      correct_threshold: null   # score in [0, 1]; set before freezing
+    dedupe:
+      n_practice: 10
+      n_test: 10
+      correct_threshold: null   # score in [0, 1]; set before freezing
+
+runtime:
+  max_usd: 100.0             # dedupe cap (Person 5)
+  concurrency: 8
+  eval_concurrency: 4
+  max_retries: 6
+  backoff_base_s: 2.0
+  backoff_max_s: 60.0
+  request_timeout_s: 900
+  runs_dir: runs
+
+pricing:
+  # USD per 1M tokens. Leave null until you fill them in; real runs refuse to start with nulls.
+  # cache_write = 5-minute cache write rate. For tiered models, the long_* rates apply when the
+  # prompt (input + cache write + cache read tokens) exceeds long_context_threshold.
+  # Anthropic list prices, Nov 2026. cache_write = 1.25 x input (standard 5-minute rate): verify.
+  claude-fable-5-2:
+    input: 8.0
+    output: 40.0
+    cache_write: 10.0
+    cache_read: 0.20
+  claude-opus-5-5:
+    input: 4.0
+    output: 20.0
+    cache_write: 5.0
+    cache_read: 0.20
+  claude-haiku-5-5:
+    input: 0.10
+    output: 0.50
+    cache_write: 0.125
+    cache_read: 0.01
+    long_context_threshold: 100000
+    long_input: 0.50
+    long_output: 2.50
+    long_cache_write: 0.625
+    long_cache_read: 0.05
