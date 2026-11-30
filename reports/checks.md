@@ -54,6 +54,8 @@ solver input.
 the shared `experiment` section. The other `config.<env>.yaml` files do not exist on this branch
 yet. Re-run on Sun 29 before `analysis/build.py`.
 
+`config.dedupe.yaml` now differs from `config.pilot.yaml` in one field only, on purpose: `experiment.teacher_model` is `claude-fable-5-2`, not `claude-opus-5-5` (Nov 30, 2026).
+
 ## Budget watch
 
 `scripts/checks/budget.py`: no real spend yet. Re-run during each forge with every person's

@@ -7,7 +7,7 @@
 # The job-shop section is present only because the schema requires it; it is not run here.
 
 experiment:
-  teacher_model: claude-opus-5-5   # teacher, mentor and arm D (Opus cold)
+  teacher_model: claude-fable-5-2   # teacher, mentor and arm D (Fable cold)
   student_model: claude-haiku-5-5
 
   effort:
