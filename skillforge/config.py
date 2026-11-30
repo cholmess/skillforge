@@ -51,15 +51,11 @@ class JobshopConfig(_Strict):
 
 
 class ForecastConfig(_Strict):
-    """Demand forecasting with censored sales. Sized to fit the sandbox (numpy only, 60 s, 1 GB)."""
+    """Demand forecasting with censored sales. Scale (products, stores, history, horizon) is a
+    generator constant, hashed with the env's code."""
 
-    n_practice: int = 6
+    n_practice: int = 10
     n_test: int = 10
-    n_products: int = 40
-    n_stores: int = 5
-    history_days: int = 730
-    horizon_days: int = 28
-    cold_start_frac: float = 0.15   # share of products launched in the last 30 days
     # Score is in [0, 1]. Set before freezing.
     correct_threshold: float | None = None
 
@@ -67,12 +63,9 @@ class ForecastConfig(_Strict):
 class InvoicesConfig(_Strict):
     """Invoice extraction: the policy is a parser, `Policy.extract(text) -> dict`."""
 
-    n_practice: int = 8
+    n_practice: int = 10
     n_test: int = 10
-    invoices_per_instance: int = 25
-    n_templates: int = 30
-    n_practice_templates: int = 20  # templates [0, n) are practice; the rest exist only in the test
-    planted_error_rate: float = 0.10
+    batch_size: int = 25  # invoices per instance. Templates and planted-error rates are generator constants.
     # Score is in [0, 1]. Set before freezing.
     correct_threshold: float | None = None
 

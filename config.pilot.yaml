@@ -76,21 +76,13 @@ experiment:
       cpsat_time_limit_s: 60
       correct_threshold: null   # score in [0, 1]; set before freezing
     forecast:
-      n_practice: 6
+      n_practice: 10
       n_test: 10
-      n_products: 40
-      n_stores: 5
-      history_days: 730
-      horizon_days: 28
-      cold_start_frac: 0.15
       correct_threshold: null   # score in [0, 1]; set before freezing
     invoices:
-      n_practice: 8
+      n_practice: 10
       n_test: 10
-      invoices_per_instance: 25
-      n_templates: 30
-      n_practice_templates: 20
-      planted_error_rate: 0.10
+      batch_size: 25
       correct_threshold: null   # score in [0, 1]; set before freezing
 
 runtime:
