@@ -1,20 +1,21 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { DryRunBanner, EnvTabs, Loading, NotRunYet, armColor, armName } from "@/components/common";
+import { DryRunBanner, EnvTabs, Loading, armColor, armName } from "@/components/common";
 import { DedupeReplay, type DdSample } from "@/components/DedupeReplay";
 import { JobshopGantt, type JsTrajectory } from "@/components/JobshopGantt";
 import { OvercookedCanvas, type OcTrajectory } from "@/components/OvercookedReplay";
 import type { EnvName, EnvResult } from "@/lib/types";
-import { ENV_NAMES, ENV_TITLES } from "@/lib/types";
+import { ENV_TITLES } from "@/lib/types";
 import { envNames, useResults } from "@/lib/useResults";
 
 export default function Replays() {
   const { data, error } = useResults();
   const [env, setEnv] = useState<EnvName | null>(null);
   if (!data) return <Loading error={error} />;
-  const current = env ?? envNames(data)[0] ?? ENV_NAMES[0];
-  const r = data.envs[current];
+  const envs = envNames(data);
+  const current = env ?? envs[0];
+  const r = envs.length ? data.envs[current]! : null;
   return (
     <>
       <h1>Replays</h1>
@@ -23,9 +24,9 @@ export default function Replays() {
         Haiku cold (A). Each replay is the scored run, re-simulated from the policy&apos;s recorded actions.
       </p>
       <DryRunBanner data={data} />
-      <EnvTabs envs={[...ENV_NAMES]} value={current} onChange={setEnv} />
+      {r && <EnvTabs envs={envs} value={current} onChange={setEnv} />}
       {!r ? (
-        <NotRunYet env={current} />
+        <div className="banner">No test results yet.</div>
       ) : current === "dedupe" ? (
         <DedupeView />
       ) : current !== "overcooked" && current !== "jobshop" ? (

@@ -20,7 +20,7 @@ export function useResults(): { data: Results | null; error: string | null } {
   return { data, error };
 }
 
-/** Envs that have results. Pages list all of ENV_NAMES and show "Not run yet" for the rest. */
+/** Envs that have results in results.json. Envs without data are hidden on every page. */
 export function envNames(data: Results): EnvName[] {
   return ENV_NAMES.filter((e) => data.envs[e]);
 }
