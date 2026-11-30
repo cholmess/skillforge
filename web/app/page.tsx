@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { CIPlot, LearningCurve } from "@/components/charts";
-import { ARM_NAMES, DryRunBanner, EnvTabs, Loading, NotRunYet, armColor, armName } from "@/components/common";
+import { ARM_NAMES, DryRunBanner, EnvTabs, Loading, armColor, armName } from "@/components/common";
 import type { Contrast, EnvName, EnvResult, Results } from "@/lib/types";
-import { CONTRAST_TITLES, ENV_NAMES, ENV_TITLES, SCORE_UNITS } from "@/lib/types";
+import { CONTRAST_TITLES, ENV_TITLES, SCORE_UNITS } from "@/lib/types";
 import { GOAL, ciText, envNames, fmt, headline, isDryRun, pctText, useResults } from "@/lib/useResults";
 
 const ARM_ROWS = [
@@ -19,8 +19,8 @@ export default function Overview() {
   const { data, error } = useResults();
   const [env, setEnv] = useState<EnvName | null>(null);
   if (!data) return <Loading error={error} />;
-  const current = env ?? envNames(data)[0] ?? ENV_NAMES[0];
-  const r = data.envs[current];
+  const envs = envNames(data); // envs without data in results.json are not shown
+  const current = env ?? envs[0];
 
   return (
     <>
@@ -28,8 +28,12 @@ export default function Overview() {
       <p>{data.hypothesis}</p>
       <DryRunBanner data={data} />
 
-      <h2>Headline</h2>
-      <HeadlineTable data={data} />
+      {envs.length > 0 && (
+        <>
+          <h2>Headline</h2>
+          <HeadlineTable data={data} />
+        </>
+      )}
 
       <h2>Arms</h2>
       <div className="card table-wrap">
@@ -53,8 +57,14 @@ export default function Overview() {
         </p>
       </div>
 
-      <EnvTabs envs={[...ENV_NAMES]} value={current} onChange={setEnv} />
-      {r ? <EnvOverview r={r} /> : <NotRunYet env={current} />}
+      {envs.length === 0 ? (
+        <div className="banner">No test results yet.</div>
+      ) : (
+        <>
+          <EnvTabs envs={envs} value={current} onChange={setEnv} />
+          <EnvOverview r={data.envs[current]!} />
+        </>
+      )}
       <p className="muted small">Generated {new Date(data.generated_at).toLocaleString()}.</p>
     </>
   );
@@ -75,18 +85,8 @@ function HeadlineTable({ data }: { data: Results }) {
           </tr>
         </thead>
         <tbody>
-          {ENV_NAMES.map((e) => {
-            const r = data.envs[e];
-            if (!r)
-              return (
-                <tr key={e}>
-                  <td>{ENV_TITLES[e]}</td>
-                  <td className="num muted">n/a</td>
-                  <td className="num muted">n/a</td>
-                  <td className="muted">n/a</td>
-                  <td className="muted">Not run yet</td>
-                </tr>
-              );
+          {envNames(data).map((e) => {
+            const r = data.envs[e]!;
             const h = headline(r);
             const dry = isDryRun(r);
             return (

@@ -47,14 +47,7 @@ export function DryRunBanner({ data }: { data: Results }) {
       policy in every arm. These numbers test the pipeline, not the hypothesis.
     </div>
   );
-}
 
-export function NotRunYet({ env }: { env: EnvName }) {
-  return (
-    <div className="card">
-      <strong>Not run yet.</strong> <span className="muted">There are no results for {ENV_TITLES[env]}.</span>
-    </div>
-  );
 }
 
 export function EnvTabs({ envs, value, onChange }: { envs: EnvName[]; value: EnvName; onChange: (e: EnvName) => void }) {

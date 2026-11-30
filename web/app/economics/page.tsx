@@ -2,17 +2,17 @@
 
 import { useState } from "react";
 import { BreakEvenChart, CIPlot } from "@/components/charts";
-import { DryRunBanner, EnvTabs, Loading, NotRunYet, armColor, armName } from "@/components/common";
+import { DryRunBanner, EnvTabs, Loading, armColor, armName } from "@/components/common";
 import type { EnvName, EnvResult } from "@/lib/types";
-import { ENV_NAMES, SCORE_UNITS } from "@/lib/types";
+import { SCORE_UNITS } from "@/lib/types";
 import { envNames, fmt, useResults, usd } from "@/lib/useResults";
 
 export default function Economics() {
   const { data, error } = useResults();
   const [env, setEnv] = useState<EnvName | null>(null);
   if (!data) return <Loading error={error} />;
-  const current = env ?? envNames(data)[0] ?? ENV_NAMES[0];
-  const r = data.envs[current];
+  const envs = envNames(data);
+  const current = env ?? envs[0];
   return (
     <>
       <h1>Economics</h1>
@@ -21,8 +21,14 @@ export default function Economics() {
         paid?
       </p>
       <DryRunBanner data={data} />
-      <EnvTabs envs={[...ENV_NAMES]} value={current} onChange={setEnv} />
-      {r ? <EnvEconomics r={r} /> : <NotRunYet env={current} />}
+      {envs.length === 0 ? (
+        <div className="banner">No test results yet.</div>
+      ) : (
+        <>
+          <EnvTabs envs={envs} value={current} onChange={setEnv} />
+          <EnvEconomics r={data.envs[current]!} />
+        </>
+      )}
     </>
   );
 }
