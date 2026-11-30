@@ -106,7 +106,9 @@ async def teach(cfg: Config, env: Environment, client: LLMClient, *, dry_run: bo
                 eval_sem: asyncio.Semaphore) -> tuple[AuthorResult, str, list[tuple[Instance, str]]]:
     """Returns the author result for v1, the practice run directory of the teacher's solves and
     the teacher policies used to check validators.py (in memory only)."""
-    _, run_path = await run_practice(cfg, env.name, [], instances=None, repeats=1, dry_run=dry_run,
+    # Bounded: only the configured subset (forge.teacher_instances), else every practice instance.
+    t_idx = cfg.experiment.forge.teacher_instances.get(env.name)
+    _, run_path = await run_practice(cfg, env.name, [], instances=t_idx, repeats=1, dry_run=dry_run,
                                      env=env, client=client, specs=[teacher_spec(cfg)], out_name="teacher")
     records = load_round(Path(run_path), cfg, dry_run)
     tpols = validation_policies(env, cfg, run_path, dry_run)

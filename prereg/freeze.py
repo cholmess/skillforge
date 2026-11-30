@@ -17,12 +17,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root; see pyproject note
 
 from skillforge.config import load_config  # noqa: E402
+from skillforge.envs import ENV_NAMES  # noqa: E402
 from skillforge.prereg import PreregError, freeze, verify  # noqa: E402
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--env", required=True, choices=["overcooked", "jobshop", "forecast"])
+    ap.add_argument("--env", required=True, choices=ENV_NAMES)
     ap.add_argument("--config", default=None)
     ap.add_argument("--verify", action="store_true", help="check the existing freeze instead of creating one")
     args = ap.parse_args()

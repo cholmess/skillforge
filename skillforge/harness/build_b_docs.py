@@ -20,7 +20,7 @@ if str(REPO_ROOT) not in sys.path:
 from skillforge.arms.b_docs import build_b_docs, write_b_docs  # noqa: E402
 from skillforge.arms.context import render_skill, skill_dir  # noqa: E402
 from skillforge.config import load_config  # noqa: E402
-from skillforge.envs import make_env  # noqa: E402
+from skillforge.envs import ENV_NAMES, make_env  # noqa: E402
 from skillforge.llm.client import CallContext, LLMClient  # noqa: E402
 
 
@@ -39,7 +39,7 @@ async def build(env_name: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--env", required=True, choices=["overcooked", "jobshop", "forecast"])
+    ap.add_argument("--env", required=True, choices=ENV_NAMES)
     asyncio.run(build(ap.parse_args(argv).env))
     return 0
 

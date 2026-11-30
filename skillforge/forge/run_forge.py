@@ -30,7 +30,7 @@ if str(REPO_ROOT) not in sys.path:
 from skillforge.arms.b_docs import build_b_docs, write_b_docs  # noqa: E402
 from skillforge.arms.context import CONTEXTS_DIR, skill_context, skill_dir  # noqa: E402
 from skillforge.config import Config, load_config  # noqa: E402
-from skillforge.envs import make_env  # noqa: E402
+from skillforge.envs import ENV_NAMES, make_env  # noqa: E402
 from skillforge.forge.mentor import mentor_round  # noqa: E402
 from skillforge.forge.skill import copy_package, write_package  # noqa: E402
 from skillforge.forge.teacher import teach  # noqa: E402
@@ -71,7 +71,8 @@ async def run_forge(cfg: Config, env_name: str, *, dry_run: bool, contexts_root:
     env = env or make_env(env_name, cfg)
     client = make_client(cfg, env, dry_run)
     root = contexts_root or (cfg.runs_dir / "dry_run" / "contexts" / client.run_id if dry_run else CONTEXTS_DIR)
-    if (root / env_name).exists():
+    # contexts/<env>/U (an external tool's skill, imported before the forge) is not a forge result.
+    if any((root / env_name / n).exists() for n in ("C0", "C1", "B_docs", "forge.json")):
         raise ForgeFailed(f"{root / env_name} already exists; refusing to overwrite a forge result")
     work = (cfg.runs_dir / ("dry_run/forge" if dry_run else "forge") / client.run_id)
     work.mkdir(parents=True, exist_ok=True)
@@ -126,7 +127,7 @@ async def run_forge(cfg: Config, env_name: str, *, dry_run: bool, contexts_root:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--env", required=True, choices=["overcooked", "jobshop", "forecast"])
+    ap.add_argument("--env", required=True, choices=ENV_NAMES)
     ap.add_argument("--dry-run", action="store_true", help="mock model; contexts go to runs/dry_run/contexts/")
     a = ap.parse_args(argv)
     out = asyncio.run(run_forge(load_config(), a.env, dry_run=a.dry_run))

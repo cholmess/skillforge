@@ -4,7 +4,8 @@
 #   SKILLFORGE_CONFIG=config.pilot.yaml uv run python -m skillforge.harness.run_test --env overcooked --dry-run
 #
 # Same structure as config.yaml (experiment is preregistered; runtime and pricing are not).
-# The job-shop section is present only because the schema requires it; it is not run here.
+# Per-env configs (config.<env>.yaml) are exact copies of this file where only that env's block
+# and runtime.max_usd change; the shared experiment section must stay identical across them.
 
 experiment:
   teacher_model: claude-opus-5-5   # teacher, mentor and arm D (Opus cold)
@@ -18,7 +19,7 @@ experiment:
 
   refusal_fallbacks: false
   max_tokens: 32000
-  max_tool_calls: 4
+  max_tool_calls: 3          # cost: one fewer run_dev turn per solve
   repeats: 1
   arms: [A, C0, C1, D]       # B_docs is not part of the pilot
   mentor_rounds: 2           # v1 -> v3
@@ -29,7 +30,7 @@ experiment:
   sandbox:
     timeout_s: 60
     memory_mb: 1024
-    allowed_imports: [math, collections, heapq, itertools, numpy, functools, typing, dataclasses, enum, bisect]
+    allowed_imports: [math, collections, heapq, itertools, numpy, functools, typing, dataclasses, enum, bisect, re, json, decimal, datetime, statistics, unicodedata, difflib]
 
   forge:
     # Practice instances: 0-3 generated (corridor, ring, split, corridor), 4-8 package layouts
@@ -38,10 +39,24 @@ experiment:
     # layouts are never in the test set.
     round_instances:
       overcooked: [0, 1, 2, 3]
+      jobshop: [0, 1, 2, 3, 4, 5]
       forecast: [0, 1, 2, 3]
+      invoices: [0, 1, 2, 3, 4, 5]
+      dedupe: [0, 1, 2, 3]
     validation_instances:
       overcooked: [0, 1, 2]
+      jobshop: [0, 1, 2]
       forecast: [0, 1, 2]
+      invoices: [0, 1, 2]
+      dedupe: [0, 1, 2]
+    # Cost: the teacher solves only these practice instances before writing v1 (without an
+    # entry it would solve all of them). Must include validation_instances.
+    teacher_instances:
+      overcooked: [0, 1, 2, 3, 4]
+      jobshop: [0, 1, 2, 3, 4, 5]
+      forecast: [0, 1, 2, 3]
+      invoices: [0, 1, 2, 3, 4, 5]
+      dedupe: [0, 1, 2, 3]
     snippet_max_lines: 25
     package_max_code_lines: 120
     max_attempts: 3
@@ -62,14 +77,23 @@ experiment:
       n_practice: 10
       n_test: 10
       cpsat_time_limit_s: 60
-      correct_threshold: null
+      correct_threshold: null   # score in [0, 1]; set before freezing
     forecast:
       n_practice: 10
       n_test: 10
-      correct_threshold: null
+      correct_threshold: null   # score in [0, 1]; set before freezing
+    invoices:
+      n_practice: 10
+      n_test: 10
+      batch_size: 25
+      correct_threshold: null   # score in [0, 1]; set before freezing
+    dedupe:
+      n_practice: 10
+      n_test: 10
+      correct_threshold: null   # score in [0, 1]; set before freezing
 
 runtime:
-  max_usd: 25.0
+  max_usd: 10.0              # Overcooked cap; each config.<env>.yaml sets its own
   concurrency: 8
   eval_concurrency: 4
   max_retries: 6

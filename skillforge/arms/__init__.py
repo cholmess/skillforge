@@ -1,4 +1,4 @@
-"""The five arms. They share the solve loop and differ only in model, effort and context."""
+"""The arms. They share the solve loop and differ only in model, effort and context."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class ArmSpec:
-    name: str                 # A | B_docs | C0 | C1 | D
+    name: str                 # A | B_docs | C0 | C1 | U | D
     model: str
     role: str                 # student | competitor (ledger role)
     effort: str
@@ -22,6 +22,6 @@ class ArmSpec:
         return f"{self.name}@v{self.snapshot}" if self.snapshot is not None else self.name
 
 
-ARMS = ("A", "B_docs", "C0", "C1", "D")
+ARMS = ("A", "B_docs", "C0", "C1", "U", "D")
 
 __all__ = ["ARMS", "ArmSpec"]
