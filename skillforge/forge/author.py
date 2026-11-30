@@ -88,7 +88,10 @@ async def author(client: LLMClient, ctx: CallContext, *, model: str, effort: str
     for n in range(1, max_attempts + 1):
         msg = await client.create(ctx, model=model, max_tokens=client.cfg.experiment.max_tokens,
                                   system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-                                  messages=messages, output_config={"effort": effort})
+                                  messages=messages, output_config={"effort": effort},
+                                  # Incremental cache: the breakpoint moves to the newest block, so a
+                                  # retry re-reads the earlier attempts from cache instead of paying full input.
+                                  cache_control={"type": "ephemeral"})
         messages.append({"role": "assistant", "content": msg.content})
         if msg.stop_reason == "refusal":
             attempts.append(Attempt(n, False, "refusal"))

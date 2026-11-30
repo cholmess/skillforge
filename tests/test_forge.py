@@ -143,7 +143,7 @@ def test_mentor_never_reads_test_outputs(small, monkeypatch):
     monkeypatch.setattr(Path, "read_text", spy_read)
     asyncio.run(run_forge(small, "overcooked", dry_run=True, env=FakeEnv()))
     runs = str(small.runs_dir.resolve())
-    reads = [p for p in opened if str(Path(p).resolve()).startswith(runs)]
+    reads = [Path(p).as_posix() for p in opened if str(Path(p).resolve()).startswith(runs)]  # "/" on Windows too
     assert reads, "spy saw no reads under runs/"
     assert not [p for p in reads if "/test/" in p], [p for p in reads if "/test/" in p]
     trace_reads = [p for p in reads if "/transcripts/" in p or p.endswith("results.jsonl")]
@@ -372,7 +372,7 @@ def test_pilot_config_loads_from_env_var(monkeypatch):
     ex = c.experiment
     assert ex.teacher_model == "claude-opus-5-5" and ex.arms == ["A", "C0", "C1", "D"]
     assert ex.mentor_rounds == 2 and ex.skill_snapshots == [1, 3] and ex.repeats == 1
-    assert ex.envs.overcooked.correct_threshold == 3.5 and c.runtime.max_usd == 25.0
+    assert ex.envs.overcooked.correct_threshold == 3.5 and c.runtime.max_usd == 10.0
     for m in (ex.teacher_model, ex.student_model):  # real runs refuse to start with null prices
         rates = c.pricing[m].model_dump()
         assert all(rates[k] is not None for k in ("input", "output", "cache_write", "cache_read"))

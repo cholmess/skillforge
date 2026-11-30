@@ -133,6 +133,11 @@ async def solve(
         tools=prompts.tools(),
         tool_choice={"type": "auto"},
         output_config={"effort": arm.effort},
+        # Incremental cache: top-level cache_control puts a breakpoint on the last block of every
+        # request, so each turn reads the whole previous conversation from cache and only the new
+        # tool results are billed at the full input rate. History is append-only, so the prefix
+        # stays byte-identical turn to turn.
+        cache_control={"type": "ephemeral"},
     )
     ctx = CallContext(role=arm.role, arm=arm.name, phase=phase, instance_id=inst.instance_id,
                       run_id=client.run_id, extra={"snapshot": arm.snapshot, **(extra or {})})
