@@ -130,7 +130,9 @@ def _synthetic_run(cfg, run_id="20990101T000000Z-test"):
     return d, forge
 
 
-def test_analyze_env_end_to_end(cfg, tmp_path):
+def test_analyze_env_end_to_end(cfg, tmp_path, monkeypatch):
+    # an empty prereg dir: the repo's own prereg/overcooked (a real freeze) must not leak in
+    monkeypatch.setattr("skillforge.analysis.build.PREREG_DIR", tmp_path / "prereg")
     cfg.experiment.envs.overcooked.correct_threshold = 4.0
     run_dir, forge = _synthetic_run(cfg)
     r = analyze_env(cfg, "overcooked", run_dir, forge, dry_run=False, out_dir=tmp_path / "public")
