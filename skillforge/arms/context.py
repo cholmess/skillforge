@@ -6,6 +6,8 @@ Each arm has its own directory (isolation by layout, spec §4.4):
     contexts/<env>/C1/v<k>/          mentored lineage v1..v5
     contexts/<env>/B_docs/context.md generic docs, padded/trimmed to the skill's token length
     contexts/<env>/B_docs/manifest.json
+    contexts/<env>/U/context.md      skill produced by an external tool (HKUDS UpSkill), imported
+    contexts/<env>/U/manifest.json   as is by scripts/upskill_kit.py; SkillForge never edits it
 
 Skill package layout (written and validated by forge/, Phase 4):
     SKILL.md, validators.py (optional), snippets/*.py (optional, short fragments), manifest.json
@@ -37,6 +39,13 @@ def skill_dir(env: str, arm: str, version: int, root: Path = CONTEXTS_DIR) -> Pa
 
 def b_docs_dir(env: str, root: Path = CONTEXTS_DIR) -> Path:
     return root / env / "B_docs"
+
+
+def upskill_dir(env: str, root: Path = CONTEXTS_DIR) -> Path:
+    return root / env / "U"
+
+
+DRY_RUN_UPSKILL = "DRY-RUN PLACEHOLDER for an externally generated skill; it carries no strategy."
 
 
 def render_skill(d: Path) -> str:
@@ -106,6 +115,18 @@ def build_arms(cfg: Config, env: str, arms: list[str], *, dry_run: bool,
                                    context_source="pending"))  # runner builds it
             else:
                 raise ContextMissing(f"{f} not found: build B_docs after the forge (harness.run_test --build-b-docs)")
+        elif a == "U":
+            # Same student, same loop; the context is the external tool's skill, verbatim.
+            f = upskill_dir(env, root) / "context.md"
+            if f.exists():
+                out.append(ArmSpec("U", ex.student_model, "student", ex.effort.student, f.read_text(),
+                                   context_source=str(f)))  # tokens are counted by the runner
+            elif dry_run:
+                out.append(ArmSpec("U", ex.student_model, "student", ex.effort.student, DRY_RUN_UPSKILL,
+                                   context_source="dry-run placeholder"))
+            else:
+                raise ContextMissing(f"{f} not found: build it with UpSkill, then "
+                                     "`scripts/upskill_kit.py import` (before freezing)")
         else:  # C0, C1
             versions = [1] if a == "C0" else snaps
             for k in versions:

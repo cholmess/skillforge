@@ -36,7 +36,7 @@ from skillforge.prereg import ANALYSIS_PLAN, PREREG_DIR, verify  # noqa: E402
 
 WEB_PUBLIC = REPO_ROOT / "web" / "public"
 ENVS = ("overcooked", "jobshop")
-ARM_ORDER = ["A", "B_docs", "C0", "C1", "D"]
+ARM_ORDER = ["A", "B_docs", "C0", "C1", "U", "D"]
 REPLAY_ARMS = ("D", "C1_last", "A")
 # Dry runs only, when correct_threshold is not set yet: placeholders, flagged in the output.
 DRY_RUN_THRESHOLDS = {"overcooked": 1.0, "jobshop": 0.3}
