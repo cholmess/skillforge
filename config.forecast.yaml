@@ -13,16 +13,16 @@ experiment:
   effort:
     student: medium
     competitor: high
-    teacher: high
-    mentor: high
+    teacher: medium      # trimmed for cost (forecast): high effort cost ~0.5 USD per practice dataset
+    mentor: medium
 
   refusal_fallbacks: false
   max_tokens: 32000
-  max_tool_calls: 4
+  max_tool_calls: 2
   repeats: 1
   arms: [A, C0, C1, D]       # B_docs is not part of the pilot
-  mentor_rounds: 2           # v1 -> v3
-  skill_snapshots: [1, 3]
+  mentor_rounds: 1           # v1 -> v2
+  skill_snapshots: [1, 2]
 
   practice_seed_base: 1000
 
@@ -38,13 +38,13 @@ experiment:
     # layouts are never in the test set.
     round_instances:
       overcooked: [0, 1, 2, 3]
-      forecast: [0, 1, 2, 3]
+      forecast: [0, 1, 2]
     validation_instances:
       overcooked: [0, 1, 2]
-      forecast: [0, 1, 2]
+      forecast: [0, 1]
     snippet_max_lines: 25
     package_max_code_lines: 120
-    max_attempts: 3
+    max_attempts: 2
     skill_max_tokens: 12000
 
   envs:
@@ -64,13 +64,14 @@ experiment:
       cpsat_time_limit_s: 60
       correct_threshold: null
     forecast:
-      n_practice: 10
-      n_test: 10
+      n_practice: 3
+      n_test: 5
       correct_threshold: 0.65   # simple heuristic scores 0.17-0.57, a policy that handles the traps 0.94-1.0
 
 runtime:
-  max_usd: 5.0
-  concurrency: 8
+  # The ledger is cumulative: 4.81 USD went to the aborted first forge, so this leaves about 6 USD.
+  max_usd: 11.0
+  concurrency: 3   # few calls in flight, so the cap cannot be overshot by much
   eval_concurrency: 4
   max_retries: 6
   backoff_base_s: 2.0

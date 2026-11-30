@@ -22,7 +22,7 @@
     "D"
   ],
   "code_hashes": {
-    "config.yaml#experiment": "1dd6414686b2fa17927539a17e0b5787c1499165731ba553dc4cb2aec308a439",
+    "config.yaml#experiment": "cc902221aa82c3c18088874d8dcb59e3e680f0a3686de51a427a1e9b87f5feef",
     "skillforge/__init__.py": "38f1c28b9ca3d53c87814dafcaddeb9f042076730c38265e25c7831df2f85e50",
     "skillforge/analysis/__init__.py": "5adc17888e74174ca36df69336dd6f6073c1920c27dd62bc255bfc4f00ffdbd1",
     "skillforge/analysis/build.py": "8b3a4ff113880e8fa366761b2e51eeb9a8bc9d9c09005416120acc35676de78d",
@@ -71,7 +71,7 @@
     "skillforge/sandbox/seccomp.py": "1f185fb5d4eb5b04873024d266b249515c6362ccce0aa04f1a8ed9812aa3f61c",
     "skillforge/sandbox/static_check.py": "6d29bc5b5854bdb7d266a30efc24fcd5d70fb3fb2f4345d914a202b1b054d8b3"
   },
-  "created_at": "2026-11-30T18:31:43.830805+00:00",
+  "created_at": "2026-11-30T19:05:01.669667+00:00",
   "env": "forecast",
   "experiment": {
     "arms": [
@@ -82,26 +82,25 @@
     ],
     "effort": {
       "competitor": "high",
-      "mentor": "high",
+      "mentor": "medium",
       "student": "medium",
-      "teacher": "high"
+      "teacher": "medium"
     },
     "envs": {
       "forecast": {
         "correct_threshold": 0.65,
-        "n_practice": 10,
-        "n_test": 10
+        "n_practice": 3,
+        "n_test": 5
       }
     },
     "forge": {
-      "max_attempts": 3,
+      "max_attempts": 2,
       "package_max_code_lines": 120,
       "round_instances": {
         "forecast": [
           0,
           1,
-          2,
-          3
+          2
         ]
       },
       "skill_max_tokens": 12000,
@@ -109,14 +108,13 @@
       "validation_instances": {
         "forecast": [
           0,
-          1,
-          2
+          1
         ]
       }
     },
     "max_tokens": 32000,
-    "max_tool_calls": 4,
-    "mentor_rounds": 2,
+    "max_tool_calls": 2,
+    "mentor_rounds": 1,
     "practice_seed_base": 1000,
     "refusal_fallbacks": false,
     "repeats": 1,
@@ -138,27 +136,20 @@
     },
     "skill_snapshots": [
       1,
-      3
+      2
     ],
     "student_model": "claude-haiku-5-5",
     "teacher_model": "claude-opus-5-5"
   },
-  "experiment_hash": "1dd6414686b2fa17927539a17e0b5787c1499165731ba553dc4cb2aec308a439",
-  "git_dirty_at_freeze": false,
-  "git_head_at_freeze": "9c8d8a5532f99fed1caeaaf33aefe80f0d3d9daa",
-  "max_tool_calls": 4,
-  "n_test": 10,
+  "experiment_hash": "cc902221aa82c3c18088874d8dcb59e3e680f0a3686de51a427a1e9b87f5feef",
+  "git_dirty_at_freeze": true,
+  "git_head_at_freeze": "0c0986de0f5b7e8f61a96fe157e6692947f3496e",
+  "max_tool_calls": 2,
+  "n_test": 5,
   "practice_seeds": [
     1000,
     1001,
-    1002,
-    1003,
-    1004,
-    1005,
-    1006,
-    1007,
-    1008,
-    1009
+    1002
   ],
   "repeats": 1
 }
