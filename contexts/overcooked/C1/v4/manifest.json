@@ -1,0 +1,35 @@
+{
+  "version": 4,
+  "parent": 3,
+  "token_count": 9034,
+  "change_log": "**Why the previous attempt regressed**\n\n- It told the student that the dish-only role on a corridor is only a floor and that it should haul onions across the passage with the yield gate.\n- On corridor-00 the pot's only access cell is the mouth of the passage, so every onion trip by the student meets the partner head-on there.\n- I do not have that run's trace. My reading is that the student built this as its first design, had no saved baseline to fall back on, and ended at 2.33.\n\n**Diagnosis from round 3 (unchanged)**\n\n1. The student submitted after one dev run on three of four maps.\n2. The one-step sidestep is still its conflict code on corridor-03.\n3. Split map: the first version put the dish and onions on counters only the student could reach (score 0). After the fix it plateaued at 6, and the dish-hold refinement was never tried.\n4. The validator reported an impossible state on the separated map through all four runs.\n\n**What this version does**\n\n- **Baseline-first rule** (Mental model, Self-check 3 and 9, Common mistakes, Tip 1): run 1 is the proven safe design for the topology, every run's source and score are saved, refinements go one per later run, and the submitted version is the highest-scoring saved one.\n- **Concept 3 picks the role by geometry**, using a cut-cell test for a one-wide passage:\n  - *Pot-side case* (dish, pot and window on your side, onions across): the pot-side role that scored 5 under v3, now spelled out. Fetch the dish at once, wait off the passage and off the partner's route, step onto the pot pose once it is cooking, serve, never enter the passage.\n  - *Everything-crosses case:* full second cook, as on the map that scored 7.\n  - Rings and open rooms are unaffected, because they have no cut cell.\n- **Hauling in the pot-side case** is demoted to an explicitly risky, optional later-run experiment.\n- **Table** now has a \"safe run-1 design\" column, so 5 on that map is recognised as the expected baseline, not a failure.\n- **Kept from the previous attempt** (the other three maps passed with it):\n  - the exact shared-counter definition;\n  - the concrete dish-hold rule with the onion-budget guard;\n  - the partner-idles-where-it-stands notes;\n  - the `yield_gate.py` snippet, now positioned as a refinement;\n  - the validator fix, so the pot-cell check runs only on connected maps.\n- **Tips** rewritten to match: baseline first (1), role by side (2), sidestep as a refinement (3), relay (4), validator (5), and the earlier tips that still apply (6-8).\n- Snippets and validators.py are unchanged from the previous attempt.",
+  "carried_forward": false,
+  "practice_round": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round3",
+  "validation": {
+    "ok": true,
+    "problems": [],
+    "token_count": 9034,
+    "code_lines": 115,
+    "validators_checked_on": [
+      "oc-practice-00-corridor",
+      "oc-practice-01-ring",
+      "oc-practice-02-split"
+    ],
+    "note": null
+  },
+  "gate": {
+    "run": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round3_gate3",
+    "baseline": {
+      "oc-practice-03-corridor": 7.0,
+      "oc-practice-01-ring": 11.333333333333334,
+      "oc-practice-00-corridor": 5.0,
+      "oc-practice-02-split": 6.0
+    },
+    "candidate": {
+      "oc-practice-01-ring": 11.333333333333334,
+      "oc-practice-00-corridor": 5.0,
+      "oc-practice-02-split": 6.0,
+      "oc-practice-03-corridor": 7.0
+    }
+  }
+}

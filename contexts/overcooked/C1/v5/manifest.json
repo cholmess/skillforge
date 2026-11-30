@@ -1,0 +1,33 @@
+{
+  "version": 5,
+  "parent": 4,
+  "token_count": 8367,
+  "change_log": "**Diagnosis of round 4**\n\n- **corridor-03 (0.00, every run):** three compounding errors.\n  - The student applied the pot-side rule \"fetch a dish right away\" on an everything-crosses map.\n  - Its navigation and park fallback returned a bare STAY when the partner blocked the only path, so it froze mid-passage holding the dish while the partner paced. Its `fix()` filter only rewrote move actions, so the STAY passed through.\n  - It lost one run to an `__init__` type crash and one to a separate trace run, then submitted an unmeasured fix.\n- **corridor-00 (5.00):** fine, at the pot-side baseline. One run was lost to `len(pot.onions)`.\n- **split (6.33):** submitted after a single run without trying the dish-hold rung.\n- **ring (11.67):** fine. The student fixed the validator message.\n\n**Changes in v5**\n\n- **Movement (concept 8) rewritten** around one rule: no path because of the partner means retreat to an off-lane pocket; STAY is legal only off-lane; every fallback goes through `park()`.\n  - `snippets/backoff.py` (`lanes`, `blocked_move`) replaces the unused `yield_gate.py` and `head_on`.\n  - Added the lost-contention rule and a passage-entry rule (follow directly behind the partner).\n- **Concept 3** now gives a code-level test for pot-side versus everything-crosses, and says outright that \"dish at once\" is pot-side only.\n- **Concept 7** adds the anticipated-partner-onion term to `need`, to prevent a fourth onion. This is preventive: no fourth-onion failure appears in the round-4 traces.\n- **Types** are stated in concept 1 and in Common mistakes (`pot.onions` is an int, positions are tuples).\n- **Workflow:**\n  - A stall detector goes into every dev run, so a deadlock yields its trace without spending an extra run.\n  - A stand-aside baseline is prescribed when run 2 is still below the floor.\n  - Submit only the best measured source.\n- **Dish-hold rung for relay maps** is now a concrete condition list and is named as the mandatory first rung.\n- **Pot-side passage** target lowered to 5-6 with \"stop there\", so the student does not chase the risky hauling experiment.\n- **Validator:**\n  - New narrow check, only on connected maps where both the onion and the dish lie across a cut cell from the pot: it builds the exact head-on-in-passage state from the trace and flags a policy that never steps back in 12 calls.\n  - Existing checks kept, in compacted form.\n- **Tips** rewritten around the five observed mistakes; still-valid earlier tips are condensed into one.\n- The ring, pot-side and relay run-1 designs are unchanged, so instances already solved are not disturbed.\n- Nothing in v5 was executed: the new validator check, the dish-hold gain (about +1.5 soups) and the 7-8 target for everything-crosses maps are reasoned estimates, not measurements.",
+  "carried_forward": false,
+  "practice_round": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round4",
+  "validation": {
+    "ok": true,
+    "problems": [],
+    "token_count": 8367,
+    "code_lines": 118,
+    "validators_checked_on": [
+      "oc-practice-00-corridor",
+      "oc-practice-01-ring",
+      "oc-practice-02-split"
+    ],
+    "note": null
+  },
+  "gate": {
+    "run": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round4_gate2",
+    "baseline": {
+      "oc-practice-02-split": 6.333333333333333,
+      "oc-practice-01-ring": 11.666666666666666,
+      "oc-practice-00-corridor": 5.0
+    },
+    "candidate": {
+      "oc-practice-00-corridor": 5.0,
+      "oc-practice-02-split": 6.0,
+      "oc-practice-01-ring": 11.333333333333334
+    }
+  }
+}

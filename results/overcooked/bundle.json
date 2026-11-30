@@ -1,0 +1,16 @@
+{
+ "env": "overcooked",
+ "dry_run": false,
+ "packed_at": "2026-11-30T20:31:13.874296+00:00",
+ "config_file": "config.overcooked.yaml",
+ "git_head": "9cd20795dc3c4f0242d90dac97a5717e0e31f78c",
+ "test_run_id": "20261130T202124Z-5157ad",
+ "forge_run_id": "20261130T190415Z-0dd949",
+ "experiment_hash": "ccb8f1b8b01e005a6efc3a64f2cd1cf2a4399dcd0c8ff908164ff21e35fdac5c",
+ "n_results": 21,
+ "n_jobs": 21,
+ "ledger_calls": {
+  "20261130T190415Z-0dd949": 202,
+  "20261130T202124Z-5157ad": 67
+ }
+}

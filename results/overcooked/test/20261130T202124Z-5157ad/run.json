@@ -1,0 +1,72 @@
+{
+ "split": "test",
+ "repeats": 3,
+ "instances": [
+  "oc-test-00-split_narrow"
+ ],
+ "experiment_hash": "ccb8f1b8b01e005a6efc3a64f2cd1cf2a4399dcd0c8ff908164ff21e35fdac5c",
+ "run_id": "20261130T202124Z-5157ad",
+ "env": "overcooked",
+ "phase": "test",
+ "dry_run": false,
+ "git_head": "9cd20795dc3c4f0242d90dac97a5717e0e31f78c",
+ "n_jobs": 21,
+ "arms": {
+  "A": {
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "snapshot": null,
+   "context_tokens": null,
+   "context_source": null,
+   "context_sha256": null
+  },
+  "C0@v1": {
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "snapshot": 1,
+   "context_tokens": 7043,
+   "context_source": "/Users/christopherholmes/Documents/Projects/skillforge/contexts/overcooked/C0/v1",
+   "context_sha256": "4443b2c538eeec908260f6e0fcedbd0d66c329aa6478d5761a046ff65b52294c"
+  },
+  "C1@v1": {
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "snapshot": 1,
+   "context_tokens": 7043,
+   "context_source": "/Users/christopherholmes/Documents/Projects/skillforge/contexts/overcooked/C1/v1",
+   "context_sha256": "4443b2c538eeec908260f6e0fcedbd0d66c329aa6478d5761a046ff65b52294c"
+  },
+  "C1@v3": {
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "snapshot": 3,
+   "context_tokens": 7960,
+   "context_source": "/Users/christopherholmes/Documents/Projects/skillforge/contexts/overcooked/C1/v3",
+   "context_sha256": "0f26ef8457ad95c7fefd60aa0f4f029cfa4d6550047123b7c427e0c6217ed34f"
+  },
+  "C1@v5": {
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "snapshot": 5,
+   "context_tokens": 8367,
+   "context_source": "/Users/christopherholmes/Documents/Projects/skillforge/contexts/overcooked/C1/v5",
+   "context_sha256": "95126464463a4cc7ce3869e3ff9a889ac890af083a99296c2f55855fca0d033d"
+  },
+  "U": {
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "snapshot": null,
+   "context_tokens": 3964,
+   "context_source": "/Users/christopherholmes/Documents/Projects/skillforge/contexts/overcooked/U/context.md",
+   "context_sha256": "294f097a90c154f32ebbcb4d6b7bd2b60e400408a262981bbda0fee5480a2ec1"
+  },
+  "D": {
+   "model": "claude-fable-5-2",
+   "effort": "high",
+   "snapshot": null,
+   "context_tokens": null,
+   "context_source": null,
+   "context_sha256": null
+  }
+ }
+}
