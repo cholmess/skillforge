@@ -40,7 +40,7 @@ ENVS = ENV_NAMES
 ARM_ORDER = ["A", "B_docs", "C0", "C1", "D"]
 REPLAY_ARMS = ("D", "C1_last", "A")
 # Dry runs only, when correct_threshold is not set yet: placeholders, flagged in the output.
-DRY_RUN_THRESHOLDS = {"overcooked": 1.0, "jobshop": 0.3, "forecast": 0.3, "invoices": 0.3}
+DRY_RUN_THRESHOLDS = {"overcooked": 1.0, "jobshop": 0.3, "forecast": 0.3, "invoices": 0.3, "dedupe": 0.3}
 
 
 def latest_run(base: Path) -> Path | None:
