@@ -1,0 +1,11 @@
+# Arithmetic checks and document validation
+
+Invoice amounts are related by simple arithmetic, which makes them self-checking. The net amount of a line is the quantity times the unit price, reduced by the line discount if there is one, rounded to the cent. The subtotal is the sum of the line amounts minus any global discount. Each tax amount is the tax rate applied to the net base of that rate, rounded to the cent, and the grand total is the subtotal plus all tax amounts.
+
+These relations help in two ways. First, they repair reading errors: if a digit is unreadable, the other amounts usually determine it, and if a column holds a percentage, comparing the line amount with quantity times price tells whether that percentage was a discount or a tax rate. Second, they detect problems in the document itself. A total that differs from subtotal plus taxes by more than a cent of rounding, or line amounts that do not add up to the subtotal, indicate an error by the issuer that should be reported rather than silently corrected. Accounting rules require the recorded amounts to match the document; correcting them would hide the discrepancy from the people who must resolve it with the vendor.
+
+Duplicate invoices are a common source of overpayment. A vendor may send the same document twice, or reuse a number by mistake. Accounts-payable systems check each incoming invoice against the ones already recorded for the same vendor, and hold any invoice whose number was already seen.
+
+Good practice in extraction is to separate parsing from checking. A parser reads every field it can and records how confident it is. A checker then verifies the arithmetic and the cross-document rules and raises flags. Flags should be raised only when the check is reliable: a false alarm costs reviewer time just as a missed problem costs money.
+
+Monetary amounts should be handled with decimal arithmetic rather than binary floating point, because values such as 0.1 cannot be represented exactly in binary and sums of many amounts can drift by fractions of a cent. The Python decimal module provides exact decimal arithmetic and rounding modes such as ROUND_HALF_UP, which is the usual commercial rounding rule.

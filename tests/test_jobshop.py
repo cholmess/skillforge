@@ -46,7 +46,7 @@ def test_shared_code_never_imports_an_env():
             tree = ast.parse(f.read_text())
             mods = [n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)]
             mods += [a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names]
-            assert not [m for m in mods if m.startswith(("skillforge.envs.overcooked", "skillforge.envs.jobshop"))], f
+            assert not [m for m in mods if m.startswith(("skillforge.envs.overcooked", "skillforge.envs.jobshop", "skillforge.envs.dedupe"))], f
 
 
 @needs_os_sandbox

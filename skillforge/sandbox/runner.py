@@ -112,7 +112,24 @@ def _readable_roots() -> list[str]:
     Python installation(s) the venv points at (uv keeps them under ~/.local/share/uv)."""
     roots = {os.path.realpath(REPO_ROOT), os.path.realpath(sys.prefix), os.path.realpath(sys.base_prefix)}
     roots.add(os.path.realpath(os.path.dirname(os.path.dirname(os.path.realpath(sys.executable)))))
+    roots |= _interpreter_link_roots(sys.executable)
     return sorted(roots)
+
+
+def _interpreter_link_roots(executable: str) -> set[str]:
+    """The install root (<root>/bin/python) of every hop in the interpreter's symlink chain,
+    unresolved. uv >= 0.8 links a venv's python through a minor-version directory symlink
+    (cpython-3.11-linux... -> cpython-3.11.18-linux...); binding only the resolved path leaves
+    that link dangling inside the sandbox and the child cannot exec its interpreter."""
+    out: set[str] = set()
+    p = os.path.abspath(executable)
+    for _ in range(16):  # symlink loops are bounded
+        out.add(os.path.dirname(os.path.dirname(p)))
+        if not os.path.islink(p):
+            break
+        t = os.readlink(p)
+        p = os.path.normpath(t if os.path.isabs(t) else os.path.join(os.path.dirname(p), t))
+    return out
 
 
 def _macos_profile(workdir: str) -> str:

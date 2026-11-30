@@ -132,3 +132,22 @@ def test_other_envs_config_does_not_affect_freeze(cfg):
     cfg.experiment.envs.overcooked.horizon -= 1
     cfg.experiment.max_tool_calls += 1  # shared setting: affects every env
     assert code_hashes("overcooked", cfg)["config.yaml#experiment"] != before
+
+
+def _set_line_endings(root, crlf: bool) -> None:
+    for f in root.rglob("*"):
+        if f.is_file() and f.suffix in {".py", ".md", ".json", ".sha256"}:
+            b = f.read_bytes().replace(b"\r\n", b"\n")
+            f.write_bytes(b.replace(b"\n", b"\r\n") if crlf else b)
+
+
+def test_freeze_on_windows_checkout_verifies_on_posix_checkout(repo, cfg):
+    """git autocrlf gives a Windows clone CRLF files; the freeze must verify on any clone."""
+    _set_line_endings(repo, crlf=True)
+    cfg.experiment.envs.jobshop.correct_threshold = 0.5
+    out = freeze("jobshop", cfg, prereg_dir=repo / "prereg", root=repo)
+    manifest = (out / "MANIFEST.sha256").read_text()
+    assert "\\" not in manifest and "skillforge/sandbox/runner.py" in manifest  # POSIX keys
+    _set_line_endings(repo, crlf=False)  # the same commit, checked out on Linux/macOS
+    _set_line_endings(repo / "prereg", crlf=False)
+    assert verify("jobshop", cfg, prereg_dir=repo / "prereg", root=repo) == []
