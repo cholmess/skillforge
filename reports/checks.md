@@ -57,7 +57,7 @@ yet. Re-run on Sun 29 before `analysis/build.py`.
 ## Budget watch
 
 `scripts/checks/budget.py`: no real spend yet. Re-run during each forge with every person's
-ledger, for example `budget.py overcooked=<path>/calls.jsonl:10 jobshop=<path>/calls.jsonl:5`.
+ledger, for example `budget.py overcooked=<path>/calls.jsonl:100 jobshop=<path>/calls.jsonl:100` (cap: 100 USD per person).
 
 ## Course review
 
