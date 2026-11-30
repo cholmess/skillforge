@@ -9,7 +9,7 @@ from skillforge import REPO_ROOT
 from skillforge.config import ForgeConfig, load_config
 from skillforge.envs import ENV_NAMES, make_env
 
-NEW_IMPORTS = {"re", "json", "decimal", "datetime", "statistics"}
+NEW_IMPORTS = {"re", "json", "decimal", "datetime", "statistics", "unicodedata", "difflib"}
 
 
 @pytest.mark.parametrize("name", ["config.yaml", "config.pilot.yaml"])
@@ -48,7 +48,7 @@ def test_per_env_hash_ignores_other_envs_teacher_instances(cfg):
     assert cfg.experiment.canonical_hash("jobshop") != before
 
 
-@pytest.mark.parametrize("env", ["forecast", "invoices"])
+@pytest.mark.parametrize("env", ["forecast", "invoices", "dedupe"])
 def test_new_envs_registered(cfg, env):
     assert env in ENV_NAMES
     try:

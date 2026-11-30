@@ -70,11 +70,21 @@ class InvoicesConfig(_Strict):
     correct_threshold: float | None = None
 
 
+class DedupeConfig(_Strict):
+    """Customer dedup: `Policy.resolve(records) -> dict`. About 1,000 records per instance."""
+
+    n_practice: int = 10
+    n_test: int = 10
+    # Score is in [0, 1]. Set before freezing.
+    correct_threshold: float | None = None
+
+
 class EnvsConfig(_Strict):
     overcooked: OvercookedConfig
     jobshop: JobshopConfig
     forecast: ForecastConfig
     invoices: InvoicesConfig
+    dedupe: DedupeConfig
 
 
 class ForgeConfig(_Strict):
