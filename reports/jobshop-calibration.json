@@ -1,0 +1,162 @@
+[
+ {
+  "split": "practice",
+  "instance": "js-practice-00",
+  "ATCS": 0.40201005025125625,
+  "EDD": 0.0,
+  "SPT": 0.4623115577889447,
+  "WSPT": 0.0
+ },
+ {
+  "split": "practice",
+  "instance": "js-practice-01",
+  "ATCS": 0.5365853658536586,
+  "EDD": 0.0,
+  "SPT": 0.0,
+  "WSPT": 0.0
+ },
+ {
+  "split": "practice",
+  "instance": "js-practice-02",
+  "ATCS": 0.19216417910447758,
+  "EDD": 0.0,
+  "SPT": 0.0,
+  "WSPT": 0.07649253731343286
+ },
+ {
+  "split": "practice",
+  "instance": "js-practice-03",
+  "ATCS": 0.8991596638655462,
+  "EDD": 0.0,
+  "SPT": 0.5294117647058824,
+  "WSPT": 0.757703081232493
+ },
+ {
+  "split": "practice",
+  "instance": "js-practice-04",
+  "ATCS": 0.20547945205479456,
+  "EDD": 0.0,
+  "SPT": 0.4212328767123288,
+  "WSPT": 0.07534246575342463
+ },
+ {
+  "split": "practice",
+  "instance": "js-practice-05",
+  "ATCS": 0.3116883116883117,
+  "EDD": 0.0,
+  "SPT": 0.0,
+  "WSPT": 0.43939393939393945
+ },
+ {
+  "split": "practice",
+  "instance": "js-practice-06",
+  "ATCS": 0.6991869918699187,
+  "EDD": 0.0,
+  "SPT": 0.0,
+  "WSPT": 0.4390243902439024
+ },
+ {
+  "split": "practice",
+  "instance": "js-practice-07",
+  "ATCS": 0.23364485981308414,
+  "EDD": 0.0,
+  "SPT": 0.0,
+  "WSPT": 0.08878504672897192
+ },
+ {
+  "split": "practice",
+  "instance": "js-practice-08",
+  "ATCS": 0.8577405857740585,
+  "EDD": 0.0,
+  "SPT": 0.0,
+  "WSPT": 0.2594142259414226
+ },
+ {
+  "split": "practice",
+  "instance": "js-practice-09",
+  "ATCS": 0.6294117647058823,
+  "EDD": 0.0,
+  "SPT": 0.015686274509803977,
+  "WSPT": 0.47058823529411764
+ },
+ {
+  "split": "standin",
+  "instance": "standin-00",
+  "ATCS": 0.19210526315789478,
+  "EDD": 0.0,
+  "SPT": 0.5947368421052632,
+  "WSPT": 0.06315789473684208
+ },
+ {
+  "split": "standin",
+  "instance": "standin-01",
+  "ATCS": 0.3654301499605367,
+  "EDD": 0.0,
+  "SPT": 0.46487766377269135,
+  "WSPT": 0.6416732438831887
+ },
+ {
+  "split": "standin",
+  "instance": "standin-02",
+  "ATCS": 0.5232459847844464,
+  "EDD": 0.0,
+  "SPT": 0.0,
+  "WSPT": 0.40152155536770917
+ },
+ {
+  "split": "standin",
+  "instance": "standin-03",
+  "ATCS": 0.8603319977103606,
+  "EDD": 0.0,
+  "SPT": 0.33886662850601035,
+  "WSPT": 0.4424728105323411
+ },
+ {
+  "split": "standin",
+  "instance": "standin-04",
+  "ATCS": 0.46099290780141844,
+  "EDD": 0.0,
+  "SPT": 0.0,
+  "WSPT": 0.4273049645390071
+ },
+ {
+  "split": "standin",
+  "instance": "standin-05",
+  "ATCS": 0.8794642857142857,
+  "EDD": 0.0,
+  "SPT": 0.10863095238095233,
+  "WSPT": 0.6944444444444444
+ },
+ {
+  "split": "standin",
+  "instance": "standin-06",
+  "ATCS": 0.6058139534883721,
+  "EDD": 0.0,
+  "SPT": 0.0,
+  "WSPT": 0.4255813953488372
+ },
+ {
+  "split": "standin",
+  "instance": "standin-07",
+  "ATCS": 0.4238943136128661,
+  "EDD": 0.0,
+  "SPT": 0.0,
+  "WSPT": 0.6427340608845491
+ },
+ {
+  "split": "standin",
+  "instance": "standin-08",
+  "ATCS": 0.2615255658005029,
+  "EDD": 0.0,
+  "SPT": 0.09723386420787927,
+  "WSPT": 0.3721709974853311
+ },
+ {
+  "split": "standin",
+  "instance": "standin-09",
+  "ATCS": 0.8057971014492753,
+  "EDD": 0.0,
+  "SPT": 0.6226086956521739,
+  "WSPT": 0.9008695652173913
+ }
+]
