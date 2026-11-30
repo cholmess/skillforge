@@ -1,0 +1,25 @@
+{
+  "tool": "HKUDS UpSkill",
+  "imported_at": "2026-11-30T19:04:04.805884+00:00",
+  "teacher_model": "claude-fable-5-2",
+  "student_model": "claude-haiku-5-5",
+  "sources": [
+    {
+      "file": "/Users/christopherholmes/.claude/upskill-store/overcooked/skill_20261130_194856/SKILL.md",
+      "sha256": "e5ed5c8422adeb39dac84c3b3569f072860a07a307cb55265a64820fdca4899a",
+      "chars": 11066
+    }
+  ],
+  "context_sha256": "294f097a90c154f32ebbcb4d6b7bd2b60e400408a262981bbda0fee5480a2ec1",
+  "chars": 11103,
+  "generation_cost_usd": 0.7900687,
+  "generation_cost_source": "transcripts",
+  "generation_cost_note": "computed by `upskill_kit.py cost` from Claude Code transcripts at config prices; not in runs/calls.jsonl",
+  "generation_cost_by_model_usd": {
+    "claude-fable-5-2": 0.46637419999999996,
+    "claude-haiku-5-5": 0.3236945
+  },
+  "generation_cost_calls": 98,
+  "reference_policy_lines_found": 0,
+  "edited_by_hand": false
+}

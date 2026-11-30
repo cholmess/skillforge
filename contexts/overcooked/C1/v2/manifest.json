@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "parent": 1,
+  "token_count": 7960,
+  "change_log": "Diagnosis from the traces:\n\n- **Corridor (O/D left, P/S right), 1.67.** The policy scored below what the partner makes alone (about 4), so it was blocking the partner. Three causes, read from the submitted code:\n  - The idle branch was a bare `return STAY`, with no move off access cells or the corridor.\n  - The stuck override fired only on move actions and picked a one-step `opts[salt % len]` sidestep that undid itself.\n  - With a dish it waited beside the pot's only access cell, and both players raced for the dish when cooking started.\n  - Two process faults: one dev run was lost to a missing `action` method, and three runs returned the same 3.0 with a (1, 2, 6) spread and no trace taken.\n- **Corridor (O right, D/P/S left), 5.33.** The trace showed the student standing empty-handed on the only pot access cell while the partner paced with the third onion. It fixed this after the trace. One run was lost to a file with no `Policy` class. The remaining 5-versus-6 variance is corridor standoffs.\n- **Split, 6.** It hit the clogged-shared-counter failure v1 had warned about, then fixed it. The plateau at 6 matches a serial partner that takes the dish and waits at the pot once cooking starts.\n- **Ring, 10.33.** Fine; no change needed.\n\nChanges in v2:\n\n- **Mental model:** added the solo-partner baseline formula and the reading \"below baseline or a wide episode spread means deadlock\".\n- **Partner model (concept 5):** added that it fetches a dish whenever a soup cooks and I hold none, keeps hauling onions while I hold a dish, picks up counter onions, and does nothing useful while pacing. The dish-holding rule comes from the reference GreedyHumanModel and is not confirmed by these traces, so Tip 4 frames its use on relay maps as a one-run experiment to keep only if the score rises.\n- **Dish logistics (concept 7):** added the last-trip rule (carry a dish when onion need is covered) and \"the next user of a tile owns its access cell\" (wait on the pot pose with the dish; never there empty-handed).\n- **Concept 8 rewritten:** the vague sidestep is replaced by `park()` for every idle, a four-step travel order with route prediction, `head_on`, `refuge` and a committed yield mode, plus a progress watchdog that also catches a pacing partner and my own STAY.\n- **Snippets:** new `route.py` (`cell_dist`, `route_cells`, `head_on`, `refuge`). Removed `stuck.py`, whose `sidestep` the students copied and which caused the dithering. `pot_view.py` moved into prose to stay within the code budget.\n- **Validator:** kept all v1 checks. Added one conservative check: empty-handed on a pot's single access cell, pot ready, partner two cells away with a dish; it flags only if the policy returns STAY or INTERACT eight times in a row.\n- **Self-check:** added a pre-flight file-shape check, the rule that a low or uneven score makes the next run a trace run, and \"an unchanged score means the cause was not touched\".\n- **Tips:** six tips, each with observed mistake, cause and corrected behaviour, covering the points above plus the low-contention role split for single-corridor maps.\n- **Kept from v1:** pose-space BFS, layout scan, topology roles, counter budget, and the build-simple-then-measure workflow that produced the ring and split scores.",
+  "carried_forward": false,
+  "practice_round": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round1",
+  "validation": {
+    "ok": true,
+    "problems": [],
+    "token_count": 7960,
+    "code_lines": 113,
+    "validators_checked_on": [
+      "oc-practice-00-corridor",
+      "oc-practice-01-ring",
+      "oc-practice-02-split"
+    ],
+    "note": null
+  },
+  "gate": {
+    "run": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round1_gate2",
+    "baseline": {
+      "oc-practice-01-ring": 10.333333333333334,
+      "oc-practice-02-split": 6.0,
+      "oc-practice-00-corridor": 5.333333333333333
+    },
+    "candidate": {
+      "oc-practice-00-corridor": 5.0,
+      "oc-practice-01-ring": 11.333333333333334,
+      "oc-practice-02-split": 6.0
+    }
+  }
+}

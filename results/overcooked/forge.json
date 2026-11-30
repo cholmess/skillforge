@@ -1,0 +1,346 @@
+{
+  "env": "overcooked",
+  "run_id": "20261130T190415Z-0dd949",
+  "dry_run": false,
+  "correct_threshold": 3.5,
+  "contexts_root": "/Users/christopherholmes/Documents/Projects/skillforge/contexts",
+  "teacher": {
+    "practice_run": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/teacher",
+    "attempts": [
+      {
+        "n": 1,
+        "ok": true,
+        "feedback": null,
+        "info": {
+          "validation": {
+            "ok": true,
+            "problems": [],
+            "token_count": 7043,
+            "code_lines": 108,
+            "validators_checked_on": [
+              "oc-practice-00-corridor",
+              "oc-practice-01-ring",
+              "oc-practice-02-split"
+            ],
+            "note": null
+          }
+        }
+      }
+    ],
+    "refused": false,
+    "validator_policies_from": [
+      "oc-practice-00-corridor",
+      "oc-practice-01-ring",
+      "oc-practice-02-split"
+    ]
+  },
+  "rounds": [
+    {
+      "version": 2,
+      "round_run": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round1",
+      "accepted": true,
+      "refused": false,
+      "attempts": [
+        {
+          "n": 1,
+          "ok": false,
+          "feedback": "Your answer could not be used: your answer was cut off at the output limit; write a more compact package. Write the complete package again.",
+          "info": {}
+        },
+        {
+          "n": 2,
+          "ok": true,
+          "feedback": null,
+          "info": {
+            "validation": {
+              "ok": true,
+              "problems": [],
+              "token_count": 7960,
+              "code_lines": 113,
+              "validators_checked_on": [
+                "oc-practice-00-corridor",
+                "oc-practice-01-ring",
+                "oc-practice-02-split"
+              ],
+              "note": null
+            },
+            "gate": {
+              "run": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round1_gate2",
+              "baseline": {
+                "oc-practice-01-ring": 10.333333333333334,
+                "oc-practice-02-split": 6.0,
+                "oc-practice-00-corridor": 5.333333333333333
+              },
+              "candidate": {
+                "oc-practice-00-corridor": 5.0,
+                "oc-practice-01-ring": 11.333333333333334,
+                "oc-practice-02-split": 6.0
+              }
+            }
+          }
+        }
+      ],
+      "round_scores": {
+        "C0@v1": {
+          "oc-practice-01-ring": 11.333333333333334,
+          "oc-practice-02-split": 6.0,
+          "oc-practice-03-corridor": 3.3333333333333335,
+          "oc-practice-00-corridor": 6.0
+        },
+        "C1@v1": {
+          "oc-practice-01-ring": 10.333333333333334,
+          "oc-practice-02-split": 6.0,
+          "oc-practice-03-corridor": 1.6666666666666667,
+          "oc-practice-00-corridor": 5.333333333333333
+        }
+      }
+    },
+    {
+      "version": 3,
+      "round_run": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round2",
+      "accepted": false,
+      "refused": false,
+      "attempts": [
+        {
+          "n": 1,
+          "ok": false,
+          "feedback": "Your answer could not be used: your answer was cut off at the output limit; write a more compact package. Write the complete package again.",
+          "info": {}
+        },
+        {
+          "n": 2,
+          "ok": false,
+          "feedback": "Your skill package was rejected:\n- the package holds 121 non-blank lines of code (snippets + validators.py + SKILL.md code blocks); the limit is 120",
+          "info": {
+            "validation": {
+              "ok": false,
+              "problems": [
+                "the package holds 121 non-blank lines of code (snippets + validators.py + SKILL.md code blocks); the limit is 120"
+              ],
+              "token_count": 8606,
+              "code_lines": 121,
+              "validators_checked_on": [],
+              "note": null
+            }
+          }
+        },
+        {
+          "n": 3,
+          "ok": false,
+          "feedback": "Regression gate failed: with your new package the student no longer solves instances it solved with v2:\n- oc-practice-03-corridor: v2 scored 7.00, the new version scored 3.33 (threshold 3.5); submit",
+          "info": {
+            "validation": {
+              "ok": true,
+              "problems": [],
+              "token_count": 8604,
+              "code_lines": 119,
+              "validators_checked_on": [
+                "oc-practice-00-corridor",
+                "oc-practice-01-ring",
+                "oc-practice-02-split"
+              ],
+              "note": null
+            },
+            "gate": {
+              "run": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round2_gate3",
+              "baseline": {
+                "oc-practice-01-ring": 11.333333333333334,
+                "oc-practice-02-split": 6.0,
+                "oc-practice-03-corridor": 7.0,
+                "oc-practice-00-corridor": 5.0
+              },
+              "candidate": {
+                "oc-practice-01-ring": 10.666666666666666,
+                "oc-practice-02-split": 6.0,
+                "oc-practice-00-corridor": 5.0,
+                "oc-practice-03-corridor": 3.3333333333333335
+              }
+            }
+          }
+        }
+      ],
+      "round_scores": {
+        "C1@v2": {
+          "oc-practice-01-ring": 11.333333333333334,
+          "oc-practice-02-split": 6.0,
+          "oc-practice-03-corridor": 7.0,
+          "oc-practice-00-corridor": 5.0
+        },
+        "C0@v1": {
+          "oc-practice-01-ring": 11.0,
+          "oc-practice-02-split": 6.0,
+          "oc-practice-00-corridor": 5.0,
+          "oc-practice-03-corridor": 5.0
+        }
+      }
+    },
+    {
+      "version": 4,
+      "round_run": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round3",
+      "accepted": true,
+      "refused": false,
+      "attempts": [
+        {
+          "n": 1,
+          "ok": false,
+          "feedback": "Your answer could not be used: your answer was cut off at the output limit; write a more compact package. Write the complete package again.",
+          "info": {}
+        },
+        {
+          "n": 2,
+          "ok": false,
+          "feedback": "Regression gate failed: with your new package the student no longer solves instances it solved with v3:\n- oc-practice-00-corridor: v3 scored 5.00, the new version scored 2.33 (threshold 3.5); submit",
+          "info": {
+            "validation": {
+              "ok": true,
+              "problems": [],
+              "token_count": 8595,
+              "code_lines": 115,
+              "validators_checked_on": [
+                "oc-practice-00-corridor",
+                "oc-practice-01-ring",
+                "oc-practice-02-split"
+              ],
+              "note": null
+            },
+            "gate": {
+              "run": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round3_gate2",
+              "baseline": {
+                "oc-practice-03-corridor": 7.0,
+                "oc-practice-01-ring": 11.333333333333334,
+                "oc-practice-00-corridor": 5.0,
+                "oc-practice-02-split": 6.0
+              },
+              "candidate": {
+                "oc-practice-01-ring": 11.333333333333334,
+                "oc-practice-02-split": 6.333333333333333,
+                "oc-practice-00-corridor": 2.3333333333333335,
+                "oc-practice-03-corridor": 7.0
+              }
+            }
+          }
+        },
+        {
+          "n": 3,
+          "ok": true,
+          "feedback": null,
+          "info": {
+            "validation": {
+              "ok": true,
+              "problems": [],
+              "token_count": 9034,
+              "code_lines": 115,
+              "validators_checked_on": [
+                "oc-practice-00-corridor",
+                "oc-practice-01-ring",
+                "oc-practice-02-split"
+              ],
+              "note": null
+            },
+            "gate": {
+              "run": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round3_gate3",
+              "baseline": {
+                "oc-practice-03-corridor": 7.0,
+                "oc-practice-01-ring": 11.333333333333334,
+                "oc-practice-00-corridor": 5.0,
+                "oc-practice-02-split": 6.0
+              },
+              "candidate": {
+                "oc-practice-01-ring": 11.333333333333334,
+                "oc-practice-00-corridor": 5.0,
+                "oc-practice-02-split": 6.0,
+                "oc-practice-03-corridor": 7.0
+              }
+            }
+          }
+        }
+      ],
+      "round_scores": {
+        "C1@v3": {
+          "oc-practice-03-corridor": 7.0,
+          "oc-practice-01-ring": 11.333333333333334,
+          "oc-practice-00-corridor": 5.0,
+          "oc-practice-02-split": 6.0
+        },
+        "C0@v1": {
+          "oc-practice-02-split": 6.0,
+          "oc-practice-00-corridor": 5.333333333333333,
+          "oc-practice-01-ring": 10.333333333333334,
+          "oc-practice-03-corridor": 3.0
+        }
+      }
+    },
+    {
+      "version": 5,
+      "round_run": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round4",
+      "accepted": true,
+      "refused": false,
+      "attempts": [
+        {
+          "n": 1,
+          "ok": false,
+          "feedback": "Your answer could not be used: your answer was cut off at the output limit; write a more compact package. Write the complete package again.",
+          "info": {}
+        },
+        {
+          "n": 2,
+          "ok": true,
+          "feedback": null,
+          "info": {
+            "validation": {
+              "ok": true,
+              "problems": [],
+              "token_count": 8367,
+              "code_lines": 118,
+              "validators_checked_on": [
+                "oc-practice-00-corridor",
+                "oc-practice-01-ring",
+                "oc-practice-02-split"
+              ],
+              "note": null
+            },
+            "gate": {
+              "run": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round4_gate2",
+              "baseline": {
+                "oc-practice-02-split": 6.333333333333333,
+                "oc-practice-01-ring": 11.666666666666666,
+                "oc-practice-00-corridor": 5.0
+              },
+              "candidate": {
+                "oc-practice-00-corridor": 5.0,
+                "oc-practice-02-split": 6.0,
+                "oc-practice-01-ring": 11.333333333333334
+              }
+            }
+          }
+        }
+      ],
+      "round_scores": {
+        "C0@v1": {
+          "oc-practice-03-corridor": 4.0,
+          "oc-practice-02-split": 6.0,
+          "oc-practice-01-ring": 10.0,
+          "oc-practice-00-corridor": 5.0
+        },
+        "C1@v4": {
+          "oc-practice-02-split": 6.333333333333333,
+          "oc-practice-01-ring": 11.666666666666666,
+          "oc-practice-00-corridor": 5.0,
+          "oc-practice-03-corridor": 0.0
+        }
+      }
+    }
+  ],
+  "costs": {
+    "by_role_usd": {
+      "teacher": 30.765879199999997,
+      "util": 0.0,
+      "student:C0": 0.19698572,
+      "student:C1": 0.440343285,
+      "mentor": 11.9036004
+    },
+    "total_usd": 43.306808605,
+    "calls_without_price": 0
+  },
+  "b_docs": null
+}

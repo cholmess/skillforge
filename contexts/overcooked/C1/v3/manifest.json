@@ -1,0 +1,33 @@
+{
+  "version": 3,
+  "parent": 2,
+  "token_count": 7960,
+  "change_log": "carried forward from v2: mentor produced no accepted package in 3 attempt(s)",
+  "carried_forward": true,
+  "practice_round": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round2",
+  "validation": {
+    "ok": true,
+    "problems": [],
+    "token_count": 7960,
+    "code_lines": 113,
+    "validators_checked_on": [
+      "oc-practice-00-corridor",
+      "oc-practice-01-ring",
+      "oc-practice-02-split"
+    ],
+    "note": null
+  },
+  "gate": {
+    "run": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/round1_gate2",
+    "baseline": {
+      "oc-practice-01-ring": 10.333333333333334,
+      "oc-practice-02-split": 6.0,
+      "oc-practice-00-corridor": 5.333333333333333
+    },
+    "candidate": {
+      "oc-practice-00-corridor": 5.0,
+      "oc-practice-01-ring": 11.333333333333334,
+      "oc-practice-02-split": 6.0
+    }
+  }
+}
