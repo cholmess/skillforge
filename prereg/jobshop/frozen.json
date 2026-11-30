@@ -1,0 +1,192 @@
+{
+  "analysis_plan": {
+    "break_even": "C0 = all calls of the forge run (teacher, mentor, C0/C1 practice rounds, gates); C_F = cost per correct for D; C_H = cost per correct for C1 at its last snapshot; N* = ceil(C0 / (C_F - C_H)) correct results; totals reported at 100, 1000, 10000; 'no break-even' if C1 has no correct result (quality threshold not met) or C_H >= C_F",
+    "ci": "bootstrap 95% CI, 10000 resamples, resampling instances (paired across arms)",
+    "claims": "never call a result superior unless its 95% CI excludes zero",
+    "contrasts": {
+      "beyond_context": "C1 - B_docs",
+      "gap_to_frontier": "C1 - D",
+      "mentor_value": "C1 - C0",
+      "uplift": "C1 - A",
+      "vs_upskill": "C1 - U"
+    },
+    "cost_per_correct": "per arm: total marginal cost of its solves (every API call of every solve, invalid results included) / number of results with score >= correct_threshold",
+    "exclusions": "results with infrastructure errors (API failures after retries) are excluded and rerun; invalid policies count as 0",
+    "learning_curve": "C1 at skill snapshots v1, v3, v5",
+    "noise_check": "C1@v1 vs C0 (identical context, skill v1): expected to include 0",
+    "primary_metric": "mean score per arm over test instances x repeats (invalid = 0)"
+  },
+  "arms": [
+    "A",
+    "C0",
+    "C1",
+    "U",
+    "D"
+  ],
+  "code_hashes": {
+    "config.yaml#experiment": "598b4de065b7a3cb08c8905ee31bc4d3cb27f069121649c24d49eef6bf0cb7ea",
+    "skillforge/__init__.py": "38f1c28b9ca3d53c87814dafcaddeb9f042076730c38265e25c7831df2f85e50",
+    "skillforge/analysis/__init__.py": "5adc17888e74174ca36df69336dd6f6073c1920c27dd62bc255bfc4f00ffdbd1",
+    "skillforge/analysis/build.py": "83261be63c9480c515e5a2ea0e3ae37ee738d04e22d01990e3aec17a4e56f0dc",
+    "skillforge/analysis/economics.py": "c4bc678f5548649df3487361bfb6999dd54212eebc99acb4993e9649de0a90cc",
+    "skillforge/analysis/stats.py": "faf3db2fbf21b3c091169069854bf031fe1387a0b6f986bb83af6f145e3a48de",
+    "skillforge/arms/__init__.py": "cecadff744d77d35f795b7bfb9096ae2e14d5549d5fc0cf1544daaeb20508a79",
+    "skillforge/arms/b_docs.py": "76c66ff40432c0da4d8f2a7f43f597d47045bfa43ebdc3b4a7c28e71dfd1f429",
+    "skillforge/arms/context.py": "acd18902ce7122d2f9373920acf5ebc20dce6d1a282feac17fcce2e89f10ab61",
+    "skillforge/config.py": "3c65afcb8a46e5aa6f3363b23e7d427755112e6ccf7babc9ce759ac6b115be52",
+    "skillforge/envs/__init__.py": "5394d2e4db1f221ce35e635186c07495f7287dcceb0401a59b43be6eab63e4a5",
+    "skillforge/envs/base.py": "9ef382cbdf5a72c3e2eabb04de9e5e4303ce1827f0847d2ae15bb170f153a668",
+    "skillforge/envs/jobshop/__init__.py": "0826d21429f91cb7d9ba0c8f03df837db21d29c8314fd725af003b4fe42613ab",
+    "skillforge/envs/jobshop/api.py": "250ee324e31089843f2282637e579dde346978d7d94c1633e5ca0b1687f11f25",
+    "skillforge/envs/jobshop/b_docs_corpus/01_jobshop_readme.md": "f08eb83359b434e23af8fbfd9d9956f918ae89d2dccc76f4e2320a1e5253c956",
+    "skillforge/envs/jobshop/b_docs_corpus/02_dispatching_rules.md": "ec0df4cbbc6cca19fe97514740cca68ce4cb5852b2c1b15b4a076c7bba49652d",
+    "skillforge/envs/jobshop/b_docs_corpus/03_uncertainty.md": "adaf0ff2752e1e2fbd1d7b6549a99d9b11ff0d5da9a6065f83916d048f328328",
+    "skillforge/envs/jobshop/b_docs_corpus/04_event_simulation.md": "b281b421f47a78d81dc3f3cb5cc581fcd9429e450d45b1ef5e6a028fcec33c11",
+    "skillforge/envs/jobshop/driver.py": "a5f061f226046dc9fe9f425390a16a783b902ee2659ce377f0bbf4ed05170d65",
+    "skillforge/envs/jobshop/env.py": "40683a18639f86a36d23be5365673cb92e02e947f1a9ad879b771a9019582a4f",
+    "skillforge/envs/jobshop/generator.py": "10cf0a682418772b734f4726ed576a9f53317d77d06221187f7e7e12236aab13",
+    "skillforge/envs/jobshop/reference.py": "ae7fb090fd4494da35536d1c4b454527689f13b689523cafeb7e76d2374305c0",
+    "skillforge/envs/jobshop/reference_policy.py": "be94e83377866b5760a414c58f87ed1deb6d3eabb3a470f3f6c4bcd73584a017",
+    "skillforge/envs/jobshop/rules.py": "cf64ef6d7524747b7ffb9df7762b767a5dff013ab734b74968dcbb102acfc0b8",
+    "skillforge/envs/jobshop/sim.py": "a90ce47fdd1fac91752307178d6926eb8f3a48b714e63c31ffbd9882e6195fa8",
+    "skillforge/forge/__init__.py": "b9e564470c15fc91168cd2f5e64b1c933ffdf12ad2d2a2ca6c8ec614c3841cda",
+    "skillforge/forge/author.py": "177a12d09d93ad28cf24a1d525c3fda7ebe60f2dd433379d5602815d085903c7",
+    "skillforge/forge/mentor.py": "88765048742b125882550c1ebf764b99393479cf92720d2fececfcced1c9a9ad",
+    "skillforge/forge/run_forge.py": "8748650f4aefc98e7fe3cf0b7135b41fcfcbd6521e46d139c48edf9242352664",
+    "skillforge/forge/skill.py": "b34a66818cf38809b2461c1aa24aeb2b62d2a7ef391502e8e8d742c8da0f8483",
+    "skillforge/forge/teacher.py": "65b670fe919d2f2d96ac259b57b91b055d889aa1a0529ea7d07e59fb79b11117",
+    "skillforge/forge/traces.py": "6f4b3e3460bf18961b2785661eb03bb3a2440cf66128d77b9e20f7eae90f1c27",
+    "skillforge/harness/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "skillforge/harness/build_b_docs.py": "9ecd46fdf80bdcc287f65ad399631c83c1c74857fed186f461504ea7b11ea3a7",
+    "skillforge/harness/common.py": "cef04fcba2a8dfb5bb176ab9c8a14fe206a25b2c79bd684c1aa94c9d62d4e5cf",
+    "skillforge/harness/dry_run.py": "c472344117cb1be4524803985f2e54450192ed376efb7c32fe4b40db0d152c5d",
+    "skillforge/harness/prompts.py": "0003cdaa55c05e027496bfbe8d21d020b92c2f1a531b9a01c1f9e35715c1d881",
+    "skillforge/harness/run_practice.py": "9b653e0c673498bd311315f2cc9eeb811158a212333d1b7dc873dd4ff44b0bcb",
+    "skillforge/harness/run_test.py": "203181dd112050d2df726578125233b5cf61b642eea3d49ee7859054069d1cac",
+    "skillforge/harness/runner.py": "600513de8096e8a932ec41dc8722781baa4219648106ae10e2c09f2bdb31e420",
+    "skillforge/harness/solve.py": "24878a4e3ce9c7090e37ac1d7f122cde7f5f81f9436ca735a9b894a8683bb31d",
+    "skillforge/llm/__init__.py": "0e99bb4049fe3087f48816bf168aae3ff9f1b1e5f71d306b91ce5331703f8a30",
+    "skillforge/llm/client.py": "fe18b6a4daed94f9c7855bce82cf7175521fd066d5505fb4362dfe68c58d523a",
+    "skillforge/llm/mock.py": "8f04bbc824d70b1cd14cdc207c8bd3ae89be1c68e970cbcae9969d08f05a4970",
+    "skillforge/llm/pricing.py": "80e55fc7724fb4bf0f73b360698923fbd1ad2097156a0dec733615d03f46d797",
+    "skillforge/prereg.py": "d0ee3c6a08a713befa6a6b45b9e66e3f5de4a371d2e0e8d08f7b5f50058050ba",
+    "skillforge/sandbox/__init__.py": "227303a06aa4555dd53862f6b7c93f543e36c0e3fd6d0fc9a3150a0829e3686e",
+    "skillforge/sandbox/child.py": "7fae7d5c6fc67b441db2a1cf0db53e392229e2ffa49a0336cd0d1d94c7117e82",
+    "skillforge/sandbox/drivers.py": "be1f1f50c4ab2083d8d8da08bff697327f79d92145c2fd60110c0da113f55db3",
+    "skillforge/sandbox/runner.py": "b19f82dea68731e1383efab36746aef778c140f5421ac28b8813bd748af9e5fa",
+    "skillforge/sandbox/seccomp.py": "1f185fb5d4eb5b04873024d266b249515c6362ccce0aa04f1a8ed9812aa3f61c",
+    "skillforge/sandbox/static_check.py": "6d29bc5b5854bdb7d266a30efc24fcd5d70fb3fb2f4345d914a202b1b054d8b3"
+  },
+  "created_at": "2026-11-30T20:23:18.043331+00:00",
+  "env": "jobshop",
+  "experiment": {
+    "arms": [
+      "A",
+      "C0",
+      "C1",
+      "U",
+      "D"
+    ],
+    "effort": {
+      "competitor": "high",
+      "mentor": "high",
+      "student": "medium",
+      "teacher": "high"
+    },
+    "envs": {
+      "jobshop": {
+        "correct_threshold": 0.5,
+        "cpsat_time_limit_s": 60.0,
+        "n_practice": 10,
+        "n_test": 5
+      }
+    },
+    "forge": {
+      "max_attempts": 3,
+      "package_max_code_lines": 120,
+      "round_instances": {
+        "jobshop": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "skill_max_tokens": 12000,
+      "snippet_max_lines": 25,
+      "teacher_instances": {
+        "jobshop": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "validation_instances": {
+        "jobshop": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    "max_tokens": 32000,
+    "max_tool_calls": 4,
+    "mentor_rounds": 4,
+    "practice_seed_base": 1000,
+    "refusal_fallbacks": false,
+    "repeats": 3,
+    "sandbox": {
+      "allowed_imports": [
+        "math",
+        "collections",
+        "heapq",
+        "itertools",
+        "numpy",
+        "functools",
+        "typing",
+        "dataclasses",
+        "enum",
+        "bisect",
+        "re",
+        "json",
+        "decimal",
+        "datetime",
+        "statistics",
+        "unicodedata",
+        "difflib"
+      ],
+      "memory_mb": 1024,
+      "timeout_s": 60.0
+    },
+    "skill_snapshots": [
+      1,
+      3,
+      5
+    ],
+    "student_model": "claude-haiku-5-5",
+    "teacher_model": "claude-fable-5-2"
+  },
+  "experiment_hash": "598b4de065b7a3cb08c8905ee31bc4d3cb27f069121649c24d49eef6bf0cb7ea",
+  "git_dirty_at_freeze": false,
+  "git_head_at_freeze": null,
+  "max_tool_calls": 4,
+  "n_test": 5,
+  "practice_seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009
+  ],
+  "repeats": 3
+}
