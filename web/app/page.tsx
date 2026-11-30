@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { CIPlot, LearningCurve } from "@/components/charts";
-import { ARM_NAMES, DryRunBanner, EnvTabs, Loading, armColor, armName } from "@/components/common";
-import type { Contrast, EnvName, EnvResult } from "@/lib/types";
-import { CONTRAST_TITLES, SCORE_UNITS } from "@/lib/types";
-import { ciText, envNames, fmt, useResults } from "@/lib/useResults";
+import { ARM_NAMES, DryRunBanner, EnvTabs, Loading, NotRunYet, armColor, armName } from "@/components/common";
+import type { Contrast, EnvName, EnvResult, Results } from "@/lib/types";
+import { CONTRAST_TITLES, ENV_NAMES, ENV_TITLES, SCORE_UNITS } from "@/lib/types";
+import { GOAL, ciText, envNames, fmt, headline, isDryRun, pctText, useResults } from "@/lib/useResults";
 
 const ARM_ROWS = [
   ["A", "Haiku 5.5", "None"],
@@ -19,14 +19,17 @@ export default function Overview() {
   const { data, error } = useResults();
   const [env, setEnv] = useState<EnvName | null>(null);
   if (!data) return <Loading error={error} />;
-  const envs = envNames(data);
-  const current = env ?? envs[0];
+  const current = env ?? envNames(data)[0] ?? ENV_NAMES[0];
+  const r = data.envs[current];
 
   return (
     <>
       <h1>Can a frontier model teach a cheap model a skill?</h1>
       <p>{data.hypothesis}</p>
       <DryRunBanner data={data} />
+
+      <h2>Headline</h2>
+      <HeadlineTable data={data} />
 
       <h2>Arms</h2>
       <div className="card table-wrap">
@@ -50,16 +53,65 @@ export default function Overview() {
         </p>
       </div>
 
-      {envs.length === 0 ? (
-        <div className="banner">No test results yet.</div>
-      ) : (
-        <>
-          <EnvTabs envs={envs} value={current} onChange={setEnv} />
-          <EnvOverview r={data.envs[current]!} />
-        </>
-      )}
+      <EnvTabs envs={[...ENV_NAMES]} value={current} onChange={setEnv} />
+      {r ? <EnvOverview r={r} /> : <NotRunYet env={current} />}
       <p className="muted small">Generated {new Date(data.generated_at).toLocaleString()}.</p>
     </>
+  );
+}
+
+/** One row per environment: does Haiku with the mentored skill (C1) reach the goal against Fable (D)? */
+function HeadlineTable({ data }: { data: Results }) {
+  return (
+    <div className="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Environment</th>
+            <th className="num">C1 quality, % of D</th>
+            <th className="num">C1 cost, % of D</th>
+            <th>Break-even</th>
+            <th>Goal met</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ENV_NAMES.map((e) => {
+            const r = data.envs[e];
+            if (!r)
+              return (
+                <tr key={e}>
+                  <td>{ENV_TITLES[e]}</td>
+                  <td className="num muted">n/a</td>
+                  <td className="num muted">n/a</td>
+                  <td className="muted">n/a</td>
+                  <td className="muted">Not run yet</td>
+                </tr>
+              );
+            const h = headline(r);
+            return (
+              <tr key={e}>
+                <td>{ENV_TITLES[e]}</td>
+                <td className="num">{pctText(h.quality)}</td>
+                <td className="num">{pctText(h.cost)}</td>
+                <td title={r.economics.break_even.reason ?? undefined}>{h.breakEven}</td>
+                <td>
+                  <span className={h.goal === "Yes" ? "verdict-pos" : h.goal === "No" ? "verdict-neg" : "muted"} style={{ fontWeight: 600 }}>
+                    {h.goal}
+                  </span>
+                  {isDryRun(r) && <span className="muted small"> (dry run, not a real result)</span>}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="muted small">
+        Goal: Haiku with the mentored skill (C1, final version) reaches at least {GOAL.quality}% of Fable&apos;s (D)
+        mean score at no more than {GOAL.cost}% of its cost per task. Cost is the running cost per task and
+        leaves out the one-time cost of teaching, which break-even covers. &quot;n/a&quot; means results.json
+        does not have the number.
+      </p>
+    </div>
   );
 }
 
@@ -76,7 +128,7 @@ function EnvOverview({ r }: { r: EnvResult }) {
         </div>
       )}
 
-      <h2>Headline</h2>
+      <h2>Key contrasts</h2>
       <div className="grid2">
         {head.map(([k, c]) => <ContrastCard key={k} name={k} c={c!} />)}
       </div>
