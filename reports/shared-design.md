@@ -14,10 +14,15 @@ Person 2 (core PR owner), from the core follow-up PR.
 3. **Budget: 100 USD per person, not per team** (agreed by everyone). Set `runtime.max_usd` below
    100, because UpSkill's spend (arm U) is billed to the same credits but is not in the ledger.
 4. **The core PR (#6) changed hashed files after two freezes.** The Overcooked freeze on `main`
-   and the forecast freeze on `env/forecast` no longer verify. Both must be redone. Neither case
-   had run its forge, so redoing them costs nothing.
-5. **Arm U needs an UpSkill skill per env, built before freezing.** `run_test` refuses a real
-   run without `contexts/<env>/U/context.md`.
+   and the forecast freeze on `env/forecast` no longer verify on current `main`. Forecast had not
+   run its forge, so redoing that freeze costs nothing. **Overcooked is already forging from its
+   frozen commit** (`28e61c2`, $14.68 spent at the time of `reports/overcooked_partial.md`), so its
+   owner runs it from that commit. Re-freezing would throw away that spend. See Person 1 below.
+5. **Teacher answers get cut off.** In the Overcooked forge, 5 of the first 9 Fable teacher calls
+   hit `max_tokens` (32,000), so those answers were probably truncated. `max_tokens` is shared,
+   so every case is exposed to this. It's for the group to decide before more forges start.
+6. **Arm U needs an UpSkill skill per env, built before freezing.** `run_test` refuses a real
+   run without `contexts/<env>/U/context.md`. Overcooked's build cost $0.79, from one room.
 
 ## The shared settings
 
@@ -36,7 +41,7 @@ Person 2 (core PR owner), from the core follow-up PR.
 result). If the cases ran different teachers, repeat counts or arms, those numbers would not be
 comparable. Before this PR, `main` held three different designs (`config.pilot.yaml`,
 `config.dedupe.yaml` and `config.overcooked.yaml`). Person 1's was the only one already frozen and
-partly run (arm U imported), so it became the shared one.
+running (arm U imported, forge under way), so it became the shared one.
 
 **What owners still choose per env:** their env block (`n_practice`, `n_test`,
 `correct_threshold` and so on), their `forge.round_instances`, `validation_instances` and
@@ -74,12 +79,19 @@ Run every command from your env's branch, rebased on `main` after this PR merges
    follow the README it writes, then `audit` and `import`.
 4. Freeze: `uv run python prereg/freeze.py --env <env>`, then commit `prereg/<env>/`.
 
-**Person 1 (Overcooked):** your freeze (`28e61c2`) no longer verifies (13 hashed items changed,
-see `reports/checks.md`), and `config.overcooked.yaml` does not load. It has no `forecast`,
-`invoices` or `dedupe` blocks, and the shared section must also gain the 7 extra imports. Rebuild
-the config as above, then `git rm -r prereg/overcooked` and freeze again. `freeze` refuses to
-overwrite an existing freeze, so the old one must go first. Git keeps it in history.
-`contexts/overcooked/U/` can stay, since it was imported before the freeze.
+**Person 1 (Overcooked):** your forge is already running from the frozen commit `28e61c2`, so
+keep running everything (forge and test) from a checkout of that commit. On current `main` the
+freeze no longer verifies (13 hashed items changed, see `reports/checks.md`), and
+`config.overcooked.yaml` does not load, because it has no `forecast`, `invoices` or `dedupe`
+blocks. Re-freezing on `main` would discard the forge spend, so don't. For the final report,
+declare that:
+- Overcooked ran on the pre-core-PR code, without incremental prompt caching, so its token costs
+  are higher than the other cases' for the same work;
+- its sandbox allowed only the original 10 imports. That doesn't matter for Overcooked policies,
+  but the shared `experiment` section then differs from the pilot's in that one field.
+
+If the group would rather have every case on one code version, the only alternative is to
+re-freeze on `main` and forge again, which costs about another $15–30.
 
 **Person 3 (forecast):** your freeze on `env/forecast` was made against your own edits to shared
 files, which `main` now replaces. Rebase on `main`, keep `main`'s version of every shared file
