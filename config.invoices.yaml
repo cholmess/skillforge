@@ -97,7 +97,7 @@ experiment:
       correct_threshold: null   # score in [0, 1]; set before freezing
 
 runtime:
-  max_usd: 12.0              # invoices cap: raised from 5 after the first real teacher call cost $0.66
+  max_usd: 35.0              # invoices cap for forge + test (arm D on Opus dominates); raised from 5
   concurrency: 8
   eval_concurrency: 4
   max_retries: 6
