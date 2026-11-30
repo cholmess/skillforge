@@ -194,7 +194,7 @@ Person 5 also checks all cases, so that no owner is the only one checking their 
 
 **Setup needed from the core PR (Person 2):** register `dedupe` the same way as the other envs (`ENV_NAMES`, `--env` choices, `ENVS` in `analysis/build.py`), a `DedupeConfig` model, a `dedupe` entry in `config.yaml` / `config.pilot.yaml` with `correct_threshold: null`, and `unicodedata` + `difflib` in `allowed_imports`. Person 5 hands this list to Person 2 and edits no shared file.
 
-**Own files:** `skillforge/envs/dedupe/`, `tests/test_dedupe.py`, `scripts/checks/`, `reports/checks.md`, `config.dedupe.yaml`. Branch `env/dedupe`. Budget **5 USD**. If cuts are needed, dedup goes right after forecasting; the checks are never cut.
+**Own files:** `skillforge/envs/dedupe/`, `tests/test_dedupe.py`, `scripts/checks/`, `reports/checks.md`, `config.dedupe.yaml`. Branch `env/dedupe`. No fixed budget cap: runs on Person 5's own API key. If cuts are needed, dedup goes right after forecasting; the checks are never cut.
 
 **Independence:** the dedup env, the dry runs and the check scripts are built without waiting for anyone. Leak tests for Overcooked and job-shop can run now. The only things that wait are: env registration in the core PR (Person 2), the course review (needs forged courses) and the leak tests for forecasting and invoices (need those envs built).
 
@@ -240,7 +240,6 @@ uv run python -m skillforge.harness.run_test --env <env>             # arms A, C
 | Job-shop | 5 USD | |
 | Forecasting | 5 USD | the most uncertain |
 | Invoices | 5 USD | should come in under the cap |
-| Customer dedup | 5 USD | small instances; should come in under the cap |
 
 The main cost is forging with the teacher; Haiku's solves cost cents. The caps for the three new cases are an estimate, adjusted after the first ledger. If a case needs more, the group decides before spending.
 
