@@ -1,5 +1,8 @@
-# SkillForge, invoices (Person 4). Exact copy of config.pilot.yaml except runtime.max_usd and
-# envs.invoices.correct_threshold.
+# SkillForge, invoices (Person 4). Exact copy of config.pilot.yaml except runtime.max_usd,
+# envs.invoices.correct_threshold and forge.teacher_instances.invoices ([0, 1, 2] instead of
+# [0..5]: a real Opus teacher call hits the 32k-token limit and costs ~$0.66, so 6 teacher
+# solves would not fit the budget). Only invoices' own entries differ, so the shared
+# settings, and every other env's preregistration hash, are unchanged.
 #
 #   SKILLFORGE_CONFIG=config.invoices.yaml uv run --env-file .env python -m skillforge.forge.run_forge --env invoices
 #   SKILLFORGE_CONFIG=config.invoices.yaml uv run --env-file .env python -m skillforge.harness.run_test --env invoices
@@ -56,7 +59,7 @@ experiment:
       overcooked: [0, 1, 2, 3, 4]
       jobshop: [0, 1, 2, 3, 4, 5]
       forecast: [0, 1, 2, 3]
-      invoices: [0, 1, 2, 3, 4, 5]
+      invoices: [0, 1, 2]           # invoices: 3 teacher solves (= validation_instances); see header
       dedupe: [0, 1, 2, 3]
     snippet_max_lines: 25
     package_max_code_lines: 120
@@ -94,7 +97,7 @@ experiment:
       correct_threshold: null   # score in [0, 1]; set before freezing
 
 runtime:
-  max_usd: 5.0               # invoices cap (plan, section 9)
+  max_usd: 12.0              # invoices cap: raised from 5 after the first real teacher call cost $0.66
   concurrency: 8
   eval_concurrency: 4
   max_retries: 6
