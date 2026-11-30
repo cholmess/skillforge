@@ -65,3 +65,29 @@ ledger, for example `budget.py overcooked=<path>/calls.jsonl:100 jobshop=<path>/
 
 `scripts/checks/course_lint.py`: no forged courses under `contexts/` yet. Run it as each forge
 finishes, then read every package by hand.
+
+## Findings: Overcooked freeze vs core PR timing (Nov 30, 2026)
+
+Checked on `env/dedupe` after merging `origin/main` @ `fad6d8d`. This branch does not change any
+of the files named below, so the results are the same as on main. Nothing in `prereg/` was changed.
+
+The Overcooked prereg was frozen at 20:04 (`28e61c2`). The core PR (#6) was merged into main at
+20:19, 15 minutes later, and changed shared, hashed files.
+
+1. **The Overcooked freeze no longer verifies (Person 1, Person 2).**
+   `uv run python prereg/freeze.py --env overcooked --verify` exits 1 and reports 13 items
+   "changed after freezing": `config.yaml#experiment`, `skillforge/analysis/build.py`,
+   `skillforge/config.py`, `skillforge/envs/__init__.py`, `skillforge/forge/author.py`,
+   `skillforge/forge/run_forge.py`, `skillforge/forge/teacher.py`,
+   `skillforge/harness/build_b_docs.py`, `skillforge/harness/run_practice.py`,
+   `skillforge/harness/run_test.py`, `skillforge/harness/solve.py`, `skillforge/prereg.py`,
+   `skillforge/sandbox/runner.py`.
+2. **One test fails on main (Person 1 or Person 2).**
+   `tests/test_analysis.py::test_analyze_env_end_to_end` asserts `r["prereg"] == {"frozen": False}`
+   and reads the real `prereg/overcooked/`, which is now frozen. Full suite: 256 passed, 1 failed.
+3. **`config.overcooked.yaml` does not load on main (Person 1).** `EnvsConfig` now requires
+   `forecast`, `invoices` and `dedupe`, and the file has none of them (3 validation errors). The
+   same verify command with `SKILLFORGE_CONFIG=config.overcooked.yaml` stops there.
+
+The group has to decide whether Overcooked is re-frozen on current main or run from the commit it
+was frozen on. Any Overcooked test run done after the core PR should say which.
