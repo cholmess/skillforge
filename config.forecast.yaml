@@ -1,5 +1,5 @@
 # SkillForge, demand forecasting (case 3): exact copy of config.pilot.yaml where only the
-# forecast block and runtime.max_usd differ.
+# forecast block, runtime.max_usd and the teacher model (Fable 5.2, not Opus) differ.
 #
 # SkillForge pilot: "course, not solutions", Overcooked only.
 #
@@ -11,7 +11,7 @@
 # and runtime.max_usd change; the shared experiment section must stay identical across them.
 
 experiment:
-  teacher_model: claude-opus-5-5   # teacher, mentor and arm D (Opus cold)
+  teacher_model: claude-fable-5-2   # teacher, mentor and arm D (Fable alone); the pilot config uses Opus
   student_model: claude-haiku-5-5
 
   effort:
@@ -97,9 +97,9 @@ experiment:
       correct_threshold: null   # score in [0, 1]; set before freezing
 
 runtime:
-  # No effective cap, at the owner's request (the field needs a number). Expected cost of the
-  # forge and test run is about 10-12 USD; the ledger already holds 4.81 USD from an aborted forge.
-  max_usd: 1000.0
+  # Cap set by the owner. The ledger is cumulative and already holds 4.81 USD from an aborted
+  # forge, so about 15 USD remains for the Fable forge and the test run.
+  max_usd: 20.0
   concurrency: 8
   eval_concurrency: 4
   max_retries: 6
