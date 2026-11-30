@@ -50,11 +50,31 @@ solver input.
 
 ## Config identity
 
-`scripts/checks/config_identity.py`: `config.dedupe.yaml` is IDENTICAL to `config.pilot.yaml` in
-the shared `experiment` section. The other `config.<env>.yaml` files do not exist on this branch
-yet. Re-run on Sun 29 before `analysis/build.py`.
+**Teacher model: the team chose `claude-fable-5-2`** as teacher, mentor and arm D for all cases.
 
-`config.dedupe.yaml` now differs from `config.pilot.yaml` in one field only, on purpose: `experiment.teacher_model` is `claude-fable-5-2`, not `claude-opus-5-5` (Nov 30, 2026).
+`scripts/checks/config_identity.py`, run on `origin/main` @ `adc5978` (Nov 30, 2026) on all four
+config files, with `config.pilot.yaml` as the reference:
+
+| File | `teacher_model` | Shared `experiment` section vs `config.pilot.yaml` |
+|------|-----------------|-----------------------------------------------------|
+| `config.pilot.yaml` | `claude-opus-5-5` | reference |
+| `config.yaml` | `claude-fable-5-2` | differs in 11 fields |
+| `config.dedupe.yaml` | `claude-fable-5-2` | differs in 1 field: `teacher_model` |
+| `config.overcooked.yaml` | `claude-fable-5-2` | differs in 13 fields |
+
+1. **`config.pilot.yaml` still has `claude-opus-5-5` (Person 2).** It is the only file not on the
+   team's choice, and it is the reference for the per-env configs. Once it is changed,
+   `config.dedupe.yaml` is identical to it in the shared section.
+2. **`config.overcooked.yaml` (Person 1)** differs on purpose, as its header says: `arms` (adds U),
+   `max_tool_calls` 4, `mentor_rounds` 4, `repeats` 3, `skill_snapshots` [1, 3, 5]. Not on
+   purpose: it has no `forge.teacher_instances` (5 entries missing) and the old
+   `allowed_imports` list without `re`, `json`, `decimal`, `datetime`, `statistics`,
+   `unicodedata`, `difflib`. It also does not load (see Findings below).
+3. **`config.yaml`** is the full design, not the pilot: `arms` (adds B_docs), `max_tool_calls` 4,
+   `mentor_rounds` 4, `repeats` 3, `skill_snapshots` [1, 3, 5], and no `forge.teacher_instances`.
+4. `config.jobshop.yaml`, `config.forecast.yaml` and `config.invoices.yaml` do not exist on main yet.
+
+Re-run before `analysis/build.py`, after the pilot config and the missing per-env configs land.
 
 ## Budget watch
 
