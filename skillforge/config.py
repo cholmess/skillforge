@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from skillforge import REPO_ROOT
 
@@ -50,9 +50,38 @@ class JobshopConfig(_Strict):
     correct_threshold: float | None = None
 
 
+class ForecastConfig(_Strict):
+    """Demand forecasting with censored sales. Sized to fit the sandbox (numpy only, 60 s, 1 GB)."""
+
+    n_practice: int = 6
+    n_test: int = 10
+    n_products: int = 40
+    n_stores: int = 5
+    history_days: int = 730
+    horizon_days: int = 28
+    cold_start_frac: float = 0.15   # share of products launched in the last 30 days
+    # Score is in [0, 1]. Set before freezing.
+    correct_threshold: float | None = None
+
+
+class InvoicesConfig(_Strict):
+    """Invoice extraction: the policy is a parser, `Policy.extract(text) -> dict`."""
+
+    n_practice: int = 8
+    n_test: int = 10
+    invoices_per_instance: int = 25
+    n_templates: int = 30
+    n_practice_templates: int = 20  # templates [0, n) are practice; the rest exist only in the test
+    planted_error_rate: float = 0.10
+    # Score is in [0, 1]. Set before freezing.
+    correct_threshold: float | None = None
+
+
 class EnvsConfig(_Strict):
     overcooked: OvercookedConfig
     jobshop: JobshopConfig
+    forecast: ForecastConfig
+    invoices: InvoicesConfig
 
 
 class ForgeConfig(_Strict):
@@ -60,8 +89,20 @@ class ForgeConfig(_Strict):
     max_attempts: int = 3                  # teacher/mentor tries per version (validation or gate failure)
     skill_max_tokens: int = 12000          # compactness cap for a rendered skill package
     validation_instances: dict[str, list[int]]  # per env: practice indices whose teacher policies check validators.py
+    # per env: practice indices the teacher solves before writing v1 (bounds the teacher's cost).
+    # An env without an entry uses every practice instance. Must include validation_instances.
+    teacher_instances: dict[str, list[int]] = Field(default_factory=dict)
     snippet_max_lines: int = 25            # non-blank lines per snippets/*.py
     package_max_code_lines: int = 120      # non-blank code lines in the whole package (snippets, validators, SKILL.md code)
+
+    @model_validator(mode="after")
+    def _validation_within_teacher(self) -> "ForgeConfig":
+        for env, idx in self.teacher_instances.items():
+            missing = set(self.validation_instances.get(env, [])) - set(idx)
+            if missing:
+                raise ValueError(f"forge.validation_instances[{env!r}] has {sorted(missing)} outside "
+                                 f"forge.teacher_instances[{env!r}]; the teacher must solve them")
+        return self
 
 
 class ExperimentConfig(_Strict):
@@ -89,7 +130,7 @@ class ExperimentConfig(_Strict):
         d = self.model_dump(mode="json")
         if env is not None:
             d["envs"] = {env: d["envs"][env]}
-            for k in ("round_instances", "validation_instances"):
+            for k in ("round_instances", "validation_instances", "teacher_instances"):
                 d["forge"][k] = {env: d["forge"][k].get(env)}
         return d
 

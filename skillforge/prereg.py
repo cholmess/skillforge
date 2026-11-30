@@ -76,6 +76,12 @@ def _sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
+def _sha256_text_file(f: Path) -> str:
+    """Hash with line endings normalized to LF, so a prereg frozen on a Windows checkout
+    (git autocrlf: CRLF on disk) verifies on Linux/macOS and vice versa."""
+    return _sha256_bytes(f.read_bytes().replace(b"\r\n", b"\n"))
+
+
 def _hash_entry(entry: str, root: Path, cfg: Config | None, env: str | None = None) -> dict[str, str]:
     """Hash one SHARED_HASHED_PATHS entry into {relative_path: sha256}."""
     if entry == "config.yaml#experiment":
@@ -84,10 +90,11 @@ def _hash_entry(entry: str, root: Path, cfg: Config | None, env: str | None = No
         return {entry: cfg.experiment.canonical_hash(env)}
     p = root / entry
     if p.is_file():
-        return {entry: _sha256_bytes(p.read_bytes())}
+        return {entry: _sha256_text_file(p)}
     if p.is_dir():
         return {
-            str(f.relative_to(root)): _sha256_bytes(f.read_bytes())
+            # POSIX keys: the manifest must be identical on every OS
+            f.relative_to(root).as_posix(): _sha256_text_file(f)
             for f in sorted(p.rglob("*"))
             # .md: the B_docs corpus (skillforge/envs/<env>/b_docs_corpus) determines that arm's context
             if f.is_file() and f.suffix in HASHED_SUFFIXES and "__pycache__" not in f.parts
@@ -152,14 +159,16 @@ def freeze(env: str, cfg: Config, prereg_dir: Path = PREREG_DIR, root: Path = RE
         "analysis_plan": ANALYSIS_PLAN,
         "code_hashes": hashes,
     }
-    (out / "frozen.json").write_text(json.dumps(frozen, indent=2, sort_keys=True) + "\n")
-    (out / "test_seeds.json").write_text(json.dumps({"env": env, "test_seeds": t_seeds}, indent=2) + "\n")
-    (out / "MANIFEST.sha256").write_text(_manifest(out, hashes))
+    # LF on every OS, so the committed files match what any checkout hashes
+    (out / "frozen.json").write_text(json.dumps(frozen, indent=2, sort_keys=True) + "\n", newline="\n")
+    (out / "test_seeds.json").write_text(json.dumps({"env": env, "test_seeds": t_seeds}, indent=2) + "\n",
+                                         newline="\n")
+    (out / "MANIFEST.sha256").write_text(_manifest(out, hashes), newline="\n")
     return out
 
 
 def _manifest(out: Path, hashes: dict[str, str]) -> str:
-    lines = [f"{_sha256_bytes((out / n).read_bytes())}  prereg/{out.name}/{n}" for n in ("frozen.json", "test_seeds.json")]
+    lines = [f"{_sha256_text_file(out / n)}  prereg/{out.name}/{n}" for n in ("frozen.json", "test_seeds.json")]
     lines += [f"{h}  {p}" for p, h in sorted(hashes.items())]
     return "\n".join(lines) + "\n"
 
@@ -183,7 +192,7 @@ def verify(env: str, cfg: Config, prereg_dir: Path = PREREG_DIR, root: Path = RE
         f = out / n
         if not f.exists():
             problems.append(f"missing {key}")
-        elif _sha256_bytes(f.read_bytes()) != expected.get(key):
+        elif _sha256_text_file(f) != expected.get(key):
             problems.append(f"{key} was modified after freezing")
 
     current = code_hashes(env, cfg, root)

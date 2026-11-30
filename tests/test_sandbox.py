@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import sys
 
 import pytest
 
@@ -161,3 +162,20 @@ def test_numpy_allowed():
 def test_backend_detected_on_this_platform():
     if os.uname().sysname == "Darwin":
         assert BACKEND == "sandbox-exec"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+def test_interpreter_link_roots_follow_uv_minor_version_link(tmp_path):
+    """venv/bin/python -> uv/cpython-3.11-x/bin/python3.11, where cpython-3.11-x is itself a link."""
+    from skillforge.sandbox.runner import _interpreter_link_roots
+
+    real = tmp_path / "uv" / "cpython-3.11.18-x"
+    (real / "bin").mkdir(parents=True)
+    (real / "bin" / "python3.11").write_text("")
+    minor = tmp_path / "uv" / "cpython-3.11-x"
+    minor.symlink_to(real)
+    venv = tmp_path / "venv" / "bin"
+    venv.mkdir(parents=True)
+    (venv / "python").symlink_to(minor / "bin" / "python3.11")
+    roots = _interpreter_link_roots(str(venv / "python"))
+    assert str(tmp_path / "venv") in roots and str(minor) in roots

@@ -135,6 +135,8 @@ def test_submit_ends_solve_and_history_is_append_only(cfg):
     assert r1["system"] == r2["system"] and r1["tools"] == r2["tools"]
     assert r1["tool_choice"] == {"type": "auto"}  # forced tool choice 400s on Fable 5.2
     assert r1["output_config"] == {"effort": cfg.experiment.effort.student}
+    # incremental cache: the breakpoint follows the newest block on every turn
+    assert r1["cache_control"] == r2["cache_control"] == {"type": "ephemeral"}
     fb = json.loads(r2["messages"][-1]["content"][0]["content"])
     assert fb == {"score": 1.0, "valid": True, "soups_per_episode": [1, 1, 1], "run_dev_calls_remaining": 3}
 
