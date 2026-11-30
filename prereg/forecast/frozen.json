@@ -23,7 +23,7 @@
     "D"
   ],
   "code_hashes": {
-    "config.yaml#experiment": "3d510ff6538e093b1c38b17baae6fc72023f7cb00923d1fddf02d6635b65a2a8",
+    "config.yaml#experiment": "389439a5ecfe0ff6e0877389aefed1084ac57ee467475bdaf4e5d58d9b3141ff",
     "skillforge/__init__.py": "38f1c28b9ca3d53c87814dafcaddeb9f042076730c38265e25c7831df2f85e50",
     "skillforge/analysis/__init__.py": "5adc17888e74174ca36df69336dd6f6073c1920c27dd62bc255bfc4f00ffdbd1",
     "skillforge/analysis/build.py": "83261be63c9480c515e5a2ea0e3ae37ee738d04e22d01990e3aec17a4e56f0dc",
@@ -72,7 +72,7 @@
     "skillforge/sandbox/seccomp.py": "1f185fb5d4eb5b04873024d266b249515c6362ccce0aa04f1a8ed9812aa3f61c",
     "skillforge/sandbox/static_check.py": "6d29bc5b5854bdb7d266a30efc24fcd5d70fb3fb2f4345d914a202b1b054d8b3"
   },
-  "created_at": "2026-11-30T19:37:56.229074+00:00",
+  "created_at": "2026-11-30T19:48:55.518121+00:00",
   "env": "forecast",
   "experiment": {
     "arms": [
@@ -82,10 +82,10 @@
       "D"
     ],
     "effort": {
-      "competitor": "high",
-      "mentor": "high",
+      "competitor": "medium",
+      "mentor": "medium",
       "student": "medium",
-      "teacher": "high"
+      "teacher": "medium"
     },
     "envs": {
       "forecast": {
@@ -123,7 +123,7 @@
         ]
       }
     },
-    "max_tokens": 32000,
+    "max_tokens": 64000,
     "max_tool_calls": 3,
     "mentor_rounds": 2,
     "practice_seed_base": 1000,
@@ -159,9 +159,9 @@
     "student_model": "claude-haiku-5-5",
     "teacher_model": "claude-fable-5-2"
   },
-  "experiment_hash": "3d510ff6538e093b1c38b17baae6fc72023f7cb00923d1fddf02d6635b65a2a8",
+  "experiment_hash": "389439a5ecfe0ff6e0877389aefed1084ac57ee467475bdaf4e5d58d9b3141ff",
   "git_dirty_at_freeze": true,
-  "git_head_at_freeze": "dfac080f2b78bd8dbbdb27c2f5317025e8b2dc95",
+  "git_head_at_freeze": "526dcd8be2859088530c5518d5e4dc6c7542b8a3",
   "max_tool_calls": 3,
   "n_test": 10,
   "practice_seeds": [

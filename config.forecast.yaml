@@ -1,5 +1,7 @@
 # SkillForge, demand forecasting (case 3): exact copy of config.pilot.yaml where only the
-# forecast block, runtime.max_usd and the teacher model (Fable 5.2, not Opus) differ.
+# forecast block and runtime.max_usd differ, plus three changes to the shared section: Fable 5.2
+# as teacher (not Opus), medium effort for teacher, mentor and arm D, and max_tokens 64000
+# (Fable at high effort ran past 32000 output tokens and was cut off).
 #
 # SkillForge pilot: "course, not solutions", Overcooked only.
 #
@@ -16,12 +18,12 @@ experiment:
 
   effort:
     student: medium
-    competitor: high
-    teacher: high
-    mentor: high
+    competitor: medium
+    teacher: medium
+    mentor: medium
 
   refusal_fallbacks: false
-  max_tokens: 32000
+  max_tokens: 64000
   max_tool_calls: 3          # cost: one fewer run_dev turn per solve
   repeats: 1
   arms: [A, C0, C1, D]       # B_docs is not part of the pilot
