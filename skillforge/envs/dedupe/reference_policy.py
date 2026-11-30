@@ -49,6 +49,11 @@ def dice(a, b):
 
 
 class Policy:
+    def __init__(self, *_):
+        # The harness's mock validators (dry runs) build the policy as Policy(arg). Real
+        # policies take no argument (see api_docs).
+        pass
+
     def prep(self, r):
         raw = r.name.lower().translate(FOLD).split()
         suffix = next((t for t in raw if t in SUFFIXES), "")
