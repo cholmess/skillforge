@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "parent": null,
+  "token_count": 6341,
+  "change_log": "initial version compiled by the teacher",
+  "teacher_run": "/mnt/c/Users/heman/AIB Hackathon/skillforge/runs/practice/20261130T232230Z-caa28c/teacher",
+  "validation": {
+    "ok": true,
+    "problems": [],
+    "token_count": 6341,
+    "code_lines": 97,
+    "validators_checked_on": [
+      "fc-practice-00",
+      "fc-practice-01",
+      "fc-practice-02"
+    ],
+    "note": null
+  },
+  "note": "fixed copy of C1/v1; never rewritten"
+}

@@ -100,8 +100,8 @@ experiment:
 
 runtime:
   # Cap set by the owner. The ledger is cumulative and already holds 4.81 USD from an aborted
-  # forge, so about 15 USD remains for the Fable forge and the test run.
-  max_usd: 20.0
+  # forge, and the owner raised the cap from 20 to 30 during the Fable forge and to 45 for the test run.
+  max_usd: 45.0
   concurrency: 8
   eval_concurrency: 4
   max_retries: 6

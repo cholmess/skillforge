@@ -1,0 +1,35 @@
+{
+  "version": 3,
+  "parent": 2,
+  "token_count": 8014,
+  "change_log": "**What the traces showed.** All four students produced a valid first run and submitted it unchanged (1.00, 0.98, 1.00, 0.94). v3 targets the gaps between the two 1.00 policies and the other two, plus the habit of stopping below 0.99 with calls left.\n\n**Changes to SKILL.md**\n- **Component checklist and ridge table** (Key concepts): replaces the prose \"pooling hierarchy\". It states that light ridges go on shared effects and strong ridges on deviations only. v2's \"\u2248100 for trend\" had been applied to the global trend by the 0.98 student.\n- **Feature continuity across day T**: new concept, for the launch-age column zeroed in the future in the 0.94 policy.\n- **Per-category seasonality**: both harmonics per category are now explicit.\n- **Shrunk series level**: formula given, with pseudo-count 2\u20133 towards the category ratio.\n- **Zero-run stockout rule**: no minimum run length, since the summed-mean threshold is sufficient.\n- **Forecast cap**: softened to \"generous, on imputed history, must not bind for new products or deep price cuts\".\n- **Holdout**: now described as a tool for comparing variants within a run, not only a number to report.\n- **Common mistakes and Self-check**: added the new failure modes and a line-by-line checklist audit step.\n- **Tips**: the v2 tips on never submitting unrun code, extending instead of rewriting, hidden crashes, shape bugs, censored zeros and timeouts are kept in condensed form. v2 tips 2, 5 and 8 are folded into the checklist and tip 7. Tips 7\u201313 are new, each with the observed mistake, the reason and the fix. The stop rule is explicit: submit if the first run is \u2265 0.99 and clean; otherwise audit and add one row per run, with the best-run-wins safeguard.\n\n**Changes to code files**\n- **validators.py**: one added check that reuses the existing price-perturbation run, so it costs no extra time. It emits a NOTE when every product's forecast scales identically under a price change, which is the global-elasticity-only gap. The check is untested here; it may also fire on a working policy that has no per-product effects.\n- **snippets/recent_ratio.py**: removed and described in one line of text instead. No student used it, and this keeps the code budget at about 110 lines.\n- Other snippets are unchanged.\n\n**Preserved.** Everything the 1.00 solutions relied on is unchanged: model shape, EM censoring correction, the snippets, the fallback-reason pattern and the time budget.",
+  "carried_forward": false,
+  "practice_round": "/mnt/c/Users/heman/AIB Hackathon/skillforge/runs/practice/20261130T232230Z-caa28c/round2",
+  "validation": {
+    "ok": true,
+    "problems": [],
+    "token_count": 8014,
+    "code_lines": 105,
+    "validators_checked_on": [
+      "fc-practice-00",
+      "fc-practice-01",
+      "fc-practice-02"
+    ],
+    "note": null
+  },
+  "gate": {
+    "run": "/mnt/c/Users/heman/AIB Hackathon/skillforge/runs/practice/20261130T232230Z-caa28c/round2_gate1",
+    "baseline": {
+      "fc-practice-01": 0.9778807588455724,
+      "fc-practice-02": 0.9967535470606098,
+      "fc-practice-00": 1.0,
+      "fc-practice-03": 0.9401069294917341
+    },
+    "candidate": {
+      "fc-practice-01": 1.0,
+      "fc-practice-02": 0.9988988270877442,
+      "fc-practice-00": 1.0,
+      "fc-practice-03": 0.9718892686973011
+    }
+  }
+}

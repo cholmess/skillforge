@@ -1,21 +1,112 @@
 # Case 3: demand forecasting with censored sales
 
-**Status (30 Nov 2026): environment built, validated and frozen; the experiment was not run.**
-The only paid forge was stopped at 4.81 USD of a 5 USD cap before it produced a course. There is
-no result for the hypothesis in this case. Branch: `env/forecast`.
+**Status (1 Dec 2026): forge and test run done. Arm D is incomplete (8 of 10 datasets).**
+On the 8 hidden test datasets where every arm has a result, Haiku with the mentored course scores
+higher than Haiku alone, and is not distinguishable from Fable alone, at about 1.5% of Fable's
+cost per correct result. Branch: `env/forecast`. Test run: `20261201T000616Z-f26a86`.
 
-## What was built
+## Result
 
-`skillforge/envs/forecast/`, following the same contract as job-shop. The policy is
-`Policy(problem).forecast()`: it receives 40 products x 5 stores x 730 days as numpy arrays and
-returns the expected demand for the next 28 days.
+Design: teacher, mentor and arm D are `claude-fable-5-2` at medium effort; the student is
+`claude-haiku-5-5`. 4 practice datasets for the teacher, 2 mentor rounds (course v1 -> v3),
+10 hidden test datasets from the shifted regime, 1 repeat, `correct_threshold` 0.65.
+
+| Arm | What it is | Mean score | 95% CI | Correct (>= 0.65) | Cost per correct (USD) |
+|---|---|---|---|---|---|
+| A | Haiku alone | 0.583 | [0.388, 0.748] | 3 of 10 | 0.021 |
+| C0@v1 | Haiku + fixed course v1 | 0.741 | [0.595, 0.878] | 7 of 10 | 0.034 |
+| C1@v1 | Haiku + course v1 | 0.793 | [0.653, 0.911] | 7 of 10 | 0.033 |
+| C1@v3 | Haiku + course after 2 mentor rounds | 0.947 | [0.857, 0.999] | 9 of 10 | 0.023 |
+| D | Fable alone | 0.868 | [0.753, 0.948] | 7 of 8 | 1.50 |
+
+Means and intervals are over the 8 datasets with a result in every arm (`fc-test-05` and
+`fc-test-08` are dropped from the paired statistics because arm D failed there). The "correct"
+counts are over each arm's own valid results.
+
+Preregistered contrasts (paired bootstrap, 8 datasets):
+
+| Contrast | Difference | 95% CI | Excludes zero |
+|---|---|---|---|
+| Uplift: C1@v3 - A | +0.364 | [0.195, 0.572] | yes |
+| Mentor value: C1@v3 - C0@v1 | +0.206 | [0.003, 0.384] | yes, barely |
+| Gap to frontier: C1@v3 - D | +0.079 | [-0.033, 0.218] | no |
+| Noise check: C1@v1 - C0@v1 (same course) | +0.051 | [-0.095, 0.191] | no, as expected |
+
+- **Teaching helped.** The course lifts Haiku by 0.36; the interval excludes zero.
+- **The mentor rounds added to it**, but the interval's lower end is at 0.003, so this is weak evidence.
+- **Haiku with the course is not shown to be better than Fable.** The difference is +0.08 with an
+  interval that includes zero. The honest wording is "comparable".
+- **Success criterion** (C1 at >= 90% of D's quality and <= 30% of its cost per correct result):
+  met on these numbers. C1@v3 is at 109% of D's mean score and 1.5% of its cost per correct result.
+- **Break-even:** the forge cost 9.18 USD once; the course pays for itself after 7 correct results.
+
+### What limits this result
+
+- **Arm D is incomplete.** Two D solves (`fc-test-05`, `fc-test-08`) failed with an API error: the
+  account reached its usage limit ("You will regain access on 2027-01-01"). The prereg says such
+  results are excluded and rerun; they have not been rerun. The Haiku arms were complete.
+- **Arm D ran at medium effort**, not high, to keep calls under the output limit and the cost down.
+  A high-effort Fable might score higher, which would narrow or reverse the gap to C1.
+- **Small sample:** 8 paired datasets, 1 repeat. Haiku's scores with the same course vary a lot
+  between runs (in the forge, one practice dataset scored 0.16, 0.61 and 1.00 with course v1).
+- **The course is very specific.** It has no complete policy and is inside the harness limits
+  (105 code lines, about 8,000 tokens), but it includes a checklist of the model's components with
+  a regularization strength for each. It is closer to a recipe than to general advice.
+- **Different shared settings from the other cases:** Fable as teacher (the pilot config uses
+  Opus), medium effort for teacher, mentor and D, and `max_tokens` 64000. Not directly comparable
+  with cases run on the pilot config.
+- **The cap was raised twice during the runs** (20 -> 30 -> 45 USD), by changing the value inside
+  the running process. The cap is a runtime setting and is not part of the prereg.
+
+### Per-dataset scores
+
+| Arm | 00 | 01 | 02 | 03 | 04 | 05 | 06 | 07 | 08 | 09 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| A | 0.63 | 0.00 | 0.50 | 0.48 | 0.81 | 0.47 | 0.82 | 0.56 | 0.39 | 0.88 |
+| C0@v1 | 0.86 | 0.64 | 1.00 | 0.70 | 0.54 | 0.91 | 0.38 | 0.83 | 0.82 | 1.00 |
+| C1@v1 | 0.94 | 1.00 | 0.80 | 0.42 | 0.64 | 0.62 | 0.68 | 0.88 | 1.00 | 0.99 |
+| C1@v3 | 1.00 | 1.00 | 0.64 | 1.00 | 0.95 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| D | 0.88 | 0.89 | 0.83 | 0.50 | 0.96 | failed | 1.00 | 0.93 | failed | 0.97 |
+
+## Spend
+
+| Step | USD | Outcome |
+|---|---|---|
+| Forge 1: Opus teacher, high effort, uncut pilot settings | 4.81 | stopped in the practice phase, no course |
+| Forge 2: Fable teacher, high effort | 6.53 | stopped; 4 of 6 calls hit the 32,000-token limit |
+| Forge 3: Fable, medium effort, 64,000 tokens | 0.19 | stopped by the owner after one call |
+| Forge 4: same settings | 9.18 | completed: course v1, v2, v3 |
+| Test run | 13.95 | Haiku arms complete; D 8 of 10 |
+| **Ledger total** | **34.66** | |
+
+In forge 4 the teacher's practice solves cost 6.14 USD, the mentor 2.40 USD and Haiku 0.64 USD.
+In the test run arm D cost 13.21 USD and the four Haiku arms together 0.74 USD.
+
+## What the forge showed (practice data)
+
+Haiku's scores on the 4 practice datasets during the forge:
+
+| Course | 00 | 01 | 02 | 03 |
+|---|---|---|---|---|
+| v1, round 1 | 0.16 | 0.63 | 0.88 | 0.67 |
+| v2, round 2 | 1.00 | 0.98 | 1.00 | 0.94 |
+| v3, acceptance check | 1.00 | 1.00 | 1.00 | 0.97 |
+
+The mentor's first rewrite was rejected by the regression gate (Haiku fell to 0 on two datasets it
+had solved with v1); the second attempt passed. The course teaches the planted difficulties:
+sales are not demand, the delivery column is for detecting stockouts only, new products are pooled
+with their category, the forecast must respond to announced prices, and validation is on the last
+28 days.
+
+## The environment
+
+`skillforge/envs/forecast/`. The policy is `Policy(problem).forecast()`: it receives 40 products
+x 5 stores x 730 days as numpy arrays and returns the expected demand for the next 28 days.
 
 Score: `1 - (WAPE - WAPE_ref) / (WAPE_naive - WAPE_ref)`, clipped to [0, 1], averaged over 10
 random futures. `WAPE_naive` is a seasonal-naive forecast (zero for a closed store). `WAPE_ref`
 is the best of gradient boosting, a structural log-linear model and their average, all fitted
 outside the sandbox with the hindsight stockout mask.
-
-Planted difficulties:
 
 | Trap | What it does |
 |---|---|
@@ -26,75 +117,22 @@ Planted difficulties:
 | Seasonality and price | Strong yearly pattern; regular price changes in the history |
 | Test-regime shift | Price increases on 40% of products, one store closes in the horizon, more stockouts |
 
-Every evaluation also reports WAPE and bias per trap (often-out-of-stock products, new products,
-promo days, days after a promo, price-increased products, closed-store days), so a mentor can see
-which mistake a policy made.
+Calibration with hand-written policies (no model): a simple level/weekday/promo heuristic scores
+0.17-0.57 and a careful numpy-only policy 0.94-1.0. Haiku alone (0.58) sits at the heuristic's
+level; Haiku with course v3 (0.95) at the careful policy's.
 
-## Calibration (no model involved)
-
-Two hand-written policies, scored on 3 practice and 3 test-regime datasets:
-
-| Policy | Practice | Test regime |
-|---|---|---|
-| Simple heuristic: recent level, weekday profile, promo lift (the dry-run policy) | 0.17, 0.37, 0.42 | 0.50, 0.57, 0.38 |
-| Careful numpy-only policy: uncensors with the delivery ledger, models each trap | 0.94, 1.00, 1.00 | 0.95, 0.95, 0.97 |
-
-- Reference WAPE is about 0.40-0.43 and naive WAPE about 0.61-0.70. Most of the reference's error is
-  the noise in daily demand, so the usable range is narrow in WAPE terms.
-- Stockout days: 16-18% in practice, 21-25% in the test regime.
-- On a test-regime dataset the simple heuristic is biased -41% on often-out-of-stock products,
-  +12% on days after a promo and +10% on price-increased products.
-- `correct_threshold` is 0.65, between the two policies.
-- The careful policy was a one-off check and is not in the repository.
-
-## Checks that passed
-
-- `tests/test_forecast.py`: 18 tests pass in WSL (Ubuntu 22.04, bubblewrap sandbox), including the
-  test that `task_spec` and `api_docs` do not expose the ground truth or the reference.
-- `run_forge --dry-run` and `run_test --dry-run` complete with the mock model; all arms valid.
-- In the sandbox the policy takes under 1 s and about 60 MB (limits: 60 s, 1024 MB).
-- `prereg/forecast` is frozen and verifies against the current config and code.
-
-## What failed: the forge
-
-| | |
-|---|---|
-| Teacher model | `claude-opus-5-5`, effort high (the pilot config's teacher; `config.yaml` names `claude-fable-5-2`) |
-| Phase reached | Teacher solving practice datasets. No course, no mentor round, no test run |
-| Calls | 16, on all 10 practice datasets |
-| Output tokens | 222,247 in total; one call hit the 32,000-token limit and was cut off |
-| Spend | 4.81 USD of the 5 USD cap |
-
-Cause: the forge ran with the uncut pilot settings (10 practice datasets, 4 dev runs per solve,
-high effort). The plan's cost reductions belong to the core PR, which had not landed. At about
-0.50 USD per practice dataset the teacher phase alone needed the whole cap. The plan's 70% rule was
-passed before the run was stopped; nothing was reported to the group at that point.
-
-## What changed afterwards
-
-The design was trimmed and re-frozen (no test run had happened): 3 practice datasets, 5 test
-datasets, 2 dev runs per solve, 1 mentor round (snapshots v1 and v2), teacher and mentor effort
-medium, 2 authoring attempts, 3 calls in flight. Estimated cost of forge plus test with this design:
-4.50-5.70 USD, of which about 3 USD is arm D. Paid runs were then paused; the trimmed design has not
-been run.
+Checks: `tests/test_forecast.py` passes (18 tests, WSL Ubuntu 22.04 with the bubblewrap sandbox);
+`prereg/forecast` verifies against the config and code used for the runs.
 
 ## Caveats for whoever picks this up
 
-- **Shared files.** The branch registers `forecast` in `ENV_NAMES`, the `--env` choices,
-  `config.py`, `config.yaml`, `config.pilot.yaml`, `pyproject.toml` and `uv.lock`. This overlaps
-  the core PR and changes the shared hashes: after the core PR lands, the forecast prereg must be
-  re-frozen.
+- **Rerun the two failed D solves** once the API usage limit allows, then rebuild the analysis.
 - **Line endings.** The prereg hashes raw bytes and was frozen with LF. A Windows checkout with
   CRLF conversion fails verification (`git config core.autocrlf false`, then re-checkout).
-- **Sandbox and uv.** Recent uv links the venv's Python through a version-alias directory that the
-  sandbox does not mount, and every sandboxed run fails. Workaround used here: point
-  `<venv>/bin/python` at the real install path and run with `uv run --no-sync`.
-- **The reference is not a strict ceiling.** The careful policy beat it by 0.006 WAPE on one
-  practice dataset (clipped to 1.0).
+- **The reference is not a strict ceiling.** Scores are clipped at 1.0; a policy can beat the
+  reference slightly.
 - **The leak trap is weak.** `restock_qty` is NaN in the future, so using it cannot hurt a forecast
-  directly; it only inflates a policy's own validation, and the declared-error metric that would
-  show this is optional.
+  directly, and the course teaches the legitimate use (stockout detection).
 - **Slice names are visible to every arm** through the dev feedback, which hints at the traps.
-- **No instance gate.** Unlike job-shop, datasets with a narrow naive-to-reference gap are not
-  rejected.
-- **Small test set.** With 5 test datasets the confidence intervals will be wide.
+- **No instance gate.** Datasets with a narrow naive-to-reference gap are not rejected.
+- **One failing test on `main`:** `test_analyze_env_end_to_end` expects Overcooked not to be frozen.

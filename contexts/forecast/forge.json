@@ -1,0 +1,193 @@
+{
+  "env": "forecast",
+  "run_id": "20261130T232230Z-caa28c",
+  "dry_run": false,
+  "correct_threshold": 0.65,
+  "contexts_root": "/mnt/c/Users/heman/AIB Hackathon/skillforge/contexts",
+  "teacher": {
+    "practice_run": "/mnt/c/Users/heman/AIB Hackathon/skillforge/runs/practice/20261130T232230Z-caa28c/teacher",
+    "attempts": [
+      {
+        "n": 1,
+        "ok": true,
+        "feedback": null,
+        "info": {
+          "validation": {
+            "ok": true,
+            "problems": [],
+            "token_count": 6341,
+            "code_lines": 97,
+            "validators_checked_on": [
+              "fc-practice-00",
+              "fc-practice-01",
+              "fc-practice-02"
+            ],
+            "note": null
+          }
+        }
+      }
+    ],
+    "refused": false,
+    "validator_policies_from": [
+      "fc-practice-00",
+      "fc-practice-01",
+      "fc-practice-02"
+    ]
+  },
+  "rounds": [
+    {
+      "version": 2,
+      "round_run": "/mnt/c/Users/heman/AIB Hackathon/skillforge/runs/practice/20261130T232230Z-caa28c/round1",
+      "accepted": true,
+      "refused": false,
+      "attempts": [
+        {
+          "n": 1,
+          "ok": false,
+          "feedback": "Regression gate failed: with your new package the student no longer solves instances it solved with v1:\n- fc-practice-02: v1 scored 0.83, the new version scored 0.00 (threshold 0.65); submit\n- fc-practice-01: v1 scored 0.76, the new version scored 0.00 (threshold 0.65); submit",
+          "info": {
+            "validation": {
+              "ok": true,
+              "problems": [],
+              "token_count": 7369,
+              "code_lines": 107,
+              "validators_checked_on": [
+                "fc-practice-00",
+                "fc-practice-01",
+                "fc-practice-02"
+              ],
+              "note": null
+            },
+            "gate": {
+              "run": "/mnt/c/Users/heman/AIB Hackathon/skillforge/runs/practice/20261130T232230Z-caa28c/round1_gate1",
+              "baseline": {
+                "fc-practice-02": 0.8281414948526591,
+                "fc-practice-01": 0.7585927884239242,
+                "fc-practice-00": 1.0
+              },
+              "candidate": {
+                "fc-practice-02": 0.0,
+                "fc-practice-01": 0.0,
+                "fc-practice-00": 1.0
+              }
+            }
+          }
+        },
+        {
+          "n": 2,
+          "ok": true,
+          "feedback": null,
+          "info": {
+            "validation": {
+              "ok": true,
+              "problems": [],
+              "token_count": 7397,
+              "code_lines": 107,
+              "validators_checked_on": [
+                "fc-practice-00",
+                "fc-practice-01",
+                "fc-practice-02"
+              ],
+              "note": null
+            },
+            "gate": {
+              "run": "/mnt/c/Users/heman/AIB Hackathon/skillforge/runs/practice/20261130T232230Z-caa28c/round1_gate2",
+              "baseline": {
+                "fc-practice-02": 0.8281414948526591,
+                "fc-practice-01": 0.7585927884239242,
+                "fc-practice-00": 1.0
+              },
+              "candidate": {
+                "fc-practice-01": 0.9353350660621806,
+                "fc-practice-02": 1.0,
+                "fc-practice-00": 0.8625110171886042
+              }
+            }
+          }
+        }
+      ],
+      "round_scores": {
+        "C0@v1": {
+          "fc-practice-01": 0.634470597274001,
+          "fc-practice-02": 0.8830701012778512,
+          "fc-practice-03": 0.6689915323476063,
+          "fc-practice-00": 0.16423407811587637
+        },
+        "C1@v1": {
+          "fc-practice-03": 0.6166369996482564,
+          "fc-practice-02": 0.8281414948526591,
+          "fc-practice-01": 0.7585927884239242,
+          "fc-practice-00": 1.0
+        }
+      }
+    },
+    {
+      "version": 3,
+      "round_run": "/mnt/c/Users/heman/AIB Hackathon/skillforge/runs/practice/20261130T232230Z-caa28c/round2",
+      "accepted": true,
+      "refused": false,
+      "attempts": [
+        {
+          "n": 1,
+          "ok": true,
+          "feedback": null,
+          "info": {
+            "validation": {
+              "ok": true,
+              "problems": [],
+              "token_count": 8014,
+              "code_lines": 105,
+              "validators_checked_on": [
+                "fc-practice-00",
+                "fc-practice-01",
+                "fc-practice-02"
+              ],
+              "note": null
+            },
+            "gate": {
+              "run": "/mnt/c/Users/heman/AIB Hackathon/skillforge/runs/practice/20261130T232230Z-caa28c/round2_gate1",
+              "baseline": {
+                "fc-practice-01": 0.9778807588455724,
+                "fc-practice-02": 0.9967535470606098,
+                "fc-practice-00": 1.0,
+                "fc-practice-03": 0.9401069294917341
+              },
+              "candidate": {
+                "fc-practice-01": 1.0,
+                "fc-practice-02": 0.9988988270877442,
+                "fc-practice-00": 1.0,
+                "fc-practice-03": 0.9718892686973011
+              }
+            }
+          }
+        }
+      ],
+      "round_scores": {
+        "C1@v2": {
+          "fc-practice-01": 0.9778807588455724,
+          "fc-practice-02": 0.9967535470606098,
+          "fc-practice-00": 1.0,
+          "fc-practice-03": 0.9401069294917341
+        },
+        "C0@v1": {
+          "fc-practice-00": 0.6100198074681618,
+          "fc-practice-02": 0.8511247142586349,
+          "fc-practice-03": 0.5102214835883578,
+          "fc-practice-01": 0.9226787938827157
+        }
+      }
+    }
+  ],
+  "costs": {
+    "by_role_usd": {
+      "teacher": 6.136285999999999,
+      "util": 0.0,
+      "student:C0": 0.19809825,
+      "student:C1": 0.4435745850000001,
+      "mentor": 2.4009660000000004
+    },
+    "total_usd": 9.178924835,
+    "calls_without_price": 0
+  },
+  "b_docs": null
+}
