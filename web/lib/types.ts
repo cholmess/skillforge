@@ -64,8 +64,11 @@ export interface OneTimeCost {
   forge_run_id: string;
 }
 
+export const ENV_NAMES = ["overcooked", "jobshop", "forecast", "invoices", "dedupe"] as const;
+export type EnvName = (typeof ENV_NAMES)[number];
+
 export interface EnvResult {
-  env: "overcooked" | "jobshop";
+  env: EnvName;
   dry_run: boolean;
   test_run: { run_id: string; git_head: string | null; repeats: number; instances: string[]; experiment_hash?: string };
   prereg: Prereg;
@@ -80,8 +83,6 @@ export interface EnvResult {
   warnings: string[];
 }
 
-export type EnvName = "overcooked" | "jobshop";
-
 export interface Results {
   generated_at: string;
   dry_run: boolean;
@@ -94,11 +95,17 @@ export interface Results {
 export const ENV_TITLES: Record<EnvName, string> = {
   overcooked: "Overcooked",
   jobshop: "Job-shop",
+  forecast: "Sales forecast",
+  invoices: "Invoices",
+  dedupe: "Customer dedup",
 };
 
 export const SCORE_UNITS: Record<EnvName, string> = {
   overcooked: "soups delivered per episode",
   jobshop: "0 = EDD rule, 1 = hindsight reference",
+  forecast: "0 = naive seasonal baseline, 1 = gradient-boosting reference",
+  invoices: "0 = simple regex extractor, 1 = ground truth",
+  dedupe: "0 = merge only identical emails, 1 = perfect groups and flags",
 };
 
 export const CONTRAST_TITLES: Record<string, string> = {

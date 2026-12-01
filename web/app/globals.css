@@ -108,3 +108,8 @@ svg .muted-text { fill: var(--muted); }
 .controls input[type="range"] { flex: 1; min-width: 160px; }
 .replay-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
 canvas { width: 100%; height: auto; display: block; border-radius: 6px; }
+
+.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 13px; font-weight: 600; border: 1px solid currentColor; }
+.badge-good { color: var(--good); }
+.badge-bad { color: var(--bad); }
+.badge-warn { color: var(--warn-text); background: var(--warn-bg); }

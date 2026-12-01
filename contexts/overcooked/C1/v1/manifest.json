@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "parent": null,
+  "token_count": 7043,
+  "change_log": "initial version compiled by the teacher",
+  "teacher_run": "/Users/christopherholmes/Documents/Projects/skillforge/runs/practice/20261130T190415Z-0dd949/teacher",
+  "validation": {
+    "ok": true,
+    "problems": [],
+    "token_count": 7043,
+    "code_lines": 108,
+    "validators_checked_on": [
+      "oc-practice-00-corridor",
+      "oc-practice-01-ring",
+      "oc-practice-02-split"
+    ],
+    "note": null
+  }
+}

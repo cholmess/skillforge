@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { CIPlot, LearningCurve } from "@/components/charts";
 import { ARM_NAMES, DryRunBanner, EnvTabs, Loading, armColor, armName } from "@/components/common";
-import type { Contrast, EnvName, EnvResult } from "@/lib/types";
-import { CONTRAST_TITLES, SCORE_UNITS } from "@/lib/types";
-import { ciText, envNames, fmt, useResults } from "@/lib/useResults";
+import type { Contrast, EnvName, EnvResult, Results } from "@/lib/types";
+import { CONTRAST_TITLES, ENV_TITLES, SCORE_UNITS } from "@/lib/types";
+import { GOAL, ciText, envNames, fmt, headline, isDryRun, pctText, useResults } from "@/lib/useResults";
 
 const ARM_ROWS = [
   ["A", "Haiku 5.5", "None"],
@@ -19,7 +19,7 @@ export default function Overview() {
   const { data, error } = useResults();
   const [env, setEnv] = useState<EnvName | null>(null);
   if (!data) return <Loading error={error} />;
-  const envs = envNames(data);
+  const envs = envNames(data); // envs without data in results.json are not shown
   const current = env ?? envs[0];
 
   return (
@@ -27,6 +27,13 @@ export default function Overview() {
       <h1>Can a frontier model teach a cheap model a skill?</h1>
       <p>{data.hypothesis}</p>
       <DryRunBanner data={data} />
+
+      {envs.length > 0 && (
+        <>
+          <h2>Headline</h2>
+          <HeadlineTable data={data} />
+        </>
+      )}
 
       <h2>Arms</h2>
       <div className="card table-wrap">
@@ -63,6 +70,55 @@ export default function Overview() {
   );
 }
 
+/** One row per environment: does Haiku with the mentored skill (C1) reach the goal against Fable (D)? */
+function HeadlineTable({ data }: { data: Results }) {
+  return (
+    <div className="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Environment</th>
+            <th className="num">C1 quality, % of D</th>
+            <th className="num">C1 cost, % of D</th>
+            <th>Break-even</th>
+            <th>Goal met</th>
+          </tr>
+        </thead>
+        <tbody>
+          {envNames(data).map((e) => {
+            const r = data.envs[e]!;
+            const h = headline(r);
+            const dry = isDryRun(r);
+            return (
+              <tr key={e}>
+                <td>{ENV_TITLES[e]}</td>
+                <td className="num">{pctText(h.quality)}</td>
+                <td className="num">{pctText(h.cost)}</td>
+                <td title={r.economics.break_even.reason ?? undefined}>{h.breakEven}</td>
+                <td>
+                  {dry ? (
+                    <span className="muted">n/a (dry run)</span>
+                  ) : (
+                    <span className={h.goal === "Yes" ? "verdict-pos" : h.goal === "No" ? "verdict-neg" : "muted"} style={{ fontWeight: 600 }}>
+                      {h.goal}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="muted small">
+        Goal: Haiku with the mentored skill (C1, final version) reaches at least {GOAL.quality}% of Fable&apos;s (D)
+        mean score at no more than {GOAL.cost}% of its cost per task. Cost is the running cost per task and
+        leaves out the one-time cost of teaching, which break-even covers. &quot;n/a&quot; means results.json
+        does not have the number.
+      </p>
+    </div>
+  );
+}
+
 function EnvOverview({ r }: { r: EnvResult }) {
   const head = ["gap_to_frontier", "uplift"].map((k) => [k, r.contrasts[k]] as const).filter(([, c]) => c);
   const others = Object.entries(r.contrasts).filter(([k]) => !["gap_to_frontier", "uplift"].includes(k));
@@ -76,7 +132,7 @@ function EnvOverview({ r }: { r: EnvResult }) {
         </div>
       )}
 
-      <h2>Headline</h2>
+      <h2>Key contrasts</h2>
       <div className="grid2">
         {head.map(([k, c]) => <ContrastCard key={k} name={k} c={c!} />)}
       </div>
