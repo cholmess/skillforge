@@ -1,0 +1,65 @@
+{
+ "split": "test",
+ "repeats": 1,
+ "instances": [
+  "fc-test-00",
+  "fc-test-01",
+  "fc-test-02",
+  "fc-test-03",
+  "fc-test-04",
+  "fc-test-05",
+  "fc-test-06",
+  "fc-test-07",
+  "fc-test-08",
+  "fc-test-09"
+ ],
+ "experiment_hash": "389439a5ecfe0ff6e0877389aefed1084ac57ee467475bdaf4e5d58d9b3141ff",
+ "run_id": "20261201T000616Z-f26a86",
+ "env": "forecast",
+ "phase": "test",
+ "dry_run": false,
+ "git_head": "3e71e128ba289a2b2938904dac68a371e28f58d2",
+ "n_jobs": 50,
+ "arms": {
+  "A": {
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "snapshot": null,
+   "context_tokens": null,
+   "context_source": null,
+   "context_sha256": null
+  },
+  "C0@v1": {
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "snapshot": 1,
+   "context_tokens": 6341,
+   "context_source": "/mnt/c/Users/heman/AIB Hackathon/skillforge/contexts/forecast/C0/v1",
+   "context_sha256": "e2601d44a9b6f662acec8331cb57dae93ac0b04191c6bcb7b216a5545f4c0f5d"
+  },
+  "C1@v1": {
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "snapshot": 1,
+   "context_tokens": 6341,
+   "context_source": "/mnt/c/Users/heman/AIB Hackathon/skillforge/contexts/forecast/C1/v1",
+   "context_sha256": "e2601d44a9b6f662acec8331cb57dae93ac0b04191c6bcb7b216a5545f4c0f5d"
+  },
+  "C1@v3": {
+   "model": "claude-haiku-5-5",
+   "effort": "medium",
+   "snapshot": 3,
+   "context_tokens": 8014,
+   "context_source": "/mnt/c/Users/heman/AIB Hackathon/skillforge/contexts/forecast/C1/v3",
+   "context_sha256": "af9ef223bf9fefeb09133b8ec3415df6d59d3b0bb94a3bc1eaaa49a6cfb847d4"
+  },
+  "D": {
+   "model": "claude-fable-5-2",
+   "effort": "medium",
+   "snapshot": null,
+   "context_tokens": null,
+   "context_source": null,
+   "context_sha256": null
+  }
+ }
+}

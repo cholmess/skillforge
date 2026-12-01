@@ -1,0 +1,273 @@
+{
+ "arm": "A",
+ "snapshot": null,
+ "env": "forecast",
+ "instance_id": "fc-test-04",
+ "split": "test",
+ "model": "claude-haiku-5-5",
+ "final_code": "import numpy as np\nfrom skillforge.envs.forecast.api import Problem\n\nH = 28\n\ndef _fix(a, P, S, D):\n    a = np.asarray(a, dtype=float)\n    if a.ndim == 1:\n        a = np.broadcast_to(a[None, None, :], (P, S, D))\n    elif a.ndim == 2:\n        if a.shape[0] == P:\n            a = np.broadcast_to(a[:, None, :], (P, S, D))\n        else:\n            a = np.broadcast_to(a[None, :, :], (P, S, D))\n    return np.array(a[:, :, :D], dtype=float)\n\nclass Policy:\n    def __init__(self, problem: Problem):\n        self.validation_wape = None\n        sales = np.asarray(problem.sales, dtype=float)\n        P, S, T = sales.shape\n        D = T + H\n        self.P, self.S, self.T, self.D = P, S, T, D\n        self.sales = sales\n        self.price = _fix(problem.price, P, S, D)\n        self.promo = np.nan_to_num(_fix(problem.promo, P, S, D))\n        io = np.asarray(problem.is_open, dtype=float)\n        if io.ndim == 1:\n            io = np.broadcast_to(io[None, :], (S, D))\n        self.isopen = np.nan_to_num(np.array(io[:S, :D], dtype=float))\n        self.dow = np.asarray(problem.dow).astype(int)[:D] % 7\n        self.doy = np.nan_to_num(np.asarray(problem.doy, dtype=float)[:D])\n        self.lp = np.log(np.maximum(np.nan_to_num(self.price, nan=1.0), 1e-3))\n        self.lp_mean = np.zeros((P, S))\n        for p in range(P):\n            self.lp_mean[p] = self.lp[p, :, :T].mean(axis=1)\n        self.nf = S + 7 + 1 + 1 + 4\n        self.hl = 180.0\n        self.lam = 1.0\n        try:\n            pred_v = self._run(cut=T - H, days=np.arange(T - H, T))\n            truth = np.nan_to_num(sales[:, :, T - H:T])\n            den = truth.sum()\n            if den > 0:\n                self.validation_wape = float(np.abs(pred_v - truth).sum() / den)\n        except Exception:\n            self.validation_wape = None\n        self.final = self._run(cut=T, days=np.arange(T, D))\n\n    def _feats(self, p, days):\n        S = self.S\n        n = len(days)\n        X = np.zeros((S, n, self.nf))\n        for s in range(S):\n            X[s, :, s] = 1.0\n        dw = self.dow[days]\n        for s in range(S):\n            X[s, np.arange(n), S + dw] = 1.0\n        X[:, :, S + 7] = self.promo[p][:, days]\n        X[:, :, S + 8] = self.lp[p][:, days] - self.lp_mean[p][:, None]\n        ang = 2 * np.pi * self.doy[days] / 365.25\n        X[:, :, S + 9] = np.sin(ang)\n        X[:, :, S + 10] = np.cos(ang)\n        X[:, :, S + 11] = np.sin(2 * ang)\n        X[:, :, S + 12] = np.cos(2 * ang)\n        return X\n\n    def _run(self, cut, days):\n        P, S = self.P, self.S\n        tr = np.arange(cut)\n        out = np.zeros((P, S, len(days)))\n        isopen_f = self.isopen[:, days]\n        for p in range(P):\n            y = self.sales[p, :, :cut]\n            valid = np.isfinite(y) & (y > 0) & (self.isopen[:, :cut] > 0)\n            Xtr = self._feats(p, tr)\n            w = 0.5 ** ((cut - 1 - tr) / self.hl)\n            W = np.broadcast_to(w[None, :], (S, cut))\n            ok = valid.sum()\n            if ok >= 5:\n                Xv = Xtr[valid]\n                yv = np.log(y[valid])\n                wv = W[valid]\n                A = (Xv * wv[:, None]).T @ Xv + self.lam * np.eye(self.nf)\n                b = (Xv * wv[:, None]).T @ yv\n                beta = np.linalg.solve(A, b)\n                Xf = self._feats(p, days)\n                mu = Xf @ beta\n                out[p] = np.exp(np.clip(mu, -20, 20))\n            else:\n                pos = np.where(np.isfinite(y) & (y > 0), y, np.nan)\n                lvl = np.nanmean(pos[:, -90:], axis=1) if ok > 0 else np.zeros(S)\n                lvl = np.nan_to_num(lvl)\n                out[p] = lvl[:, None] * np.ones((S, len(days)))\n        out = out * isopen_f[None, :, :]\n        out = np.nan_to_num(out)\n        return np.maximum(out, 0.0)\n\n    def forecast(self) -> np.ndarray:\n        f = np.nan_to_num(self.final)\n        f = np.maximum(f, 0.0)\n        return np.ascontiguousarray(f, dtype=float)\n",
+ "final_source": "submit",
+ "dev_calls": [
+  {
+   "code_sha": "d567dac7d302cc3e",
+   "score": 0.820739453627031,
+   "valid": true,
+   "error_kind": null,
+   "error": null,
+   "metrics": {
+    "wape": 0.4622950762240784,
+    "wape_ref": 0.42727703943694617,
+    "wape_naive": 0.6223421341690973,
+    "future_scores": [
+     0.8023147857909804,
+     0.8376552608089752,
+     0.7817591328297883,
+     0.832805894061933,
+     0.8198626029443371,
+     0.8316558346163757,
+     0.8071581146129944,
+     0.8147930099087697,
+     0.8317783392899681,
+     0.8476115614061883
+    ],
+    "slices": {
+     "all": {
+      "wape": 0.4623,
+      "bias": -0.2074,
+      "wape_ref": 0.4273,
+      "demand_share": 1.0
+     },
+     "often_out_of_stock_products": {
+      "wape": 0.5089,
+      "bias": -0.3277,
+      "wape_ref": 0.4443,
+      "demand_share": 0.3453
+     },
+     "rarely_out_of_stock_products": {
+      "wape": 0.4377,
+      "bias": -0.1439,
+      "wape_ref": 0.4183,
+      "demand_share": 0.6547
+     },
+     "new_products": {
+      "wape": 0.4929,
+      "bias": -0.2031,
+      "wape_ref": 0.4893,
+      "demand_share": 0.1246
+     },
+     "promo_days": {
+      "wape": 0.4207,
+      "bias": -0.1286,
+      "wape_ref": 0.4274,
+      "demand_share": 0.1943
+     },
+     "days_after_promo": {
+      "wape": 0.5175,
+      "bias": -0.0218,
+      "wape_ref": 0.4702,
+      "demand_share": 0.0617
+     },
+     "price_increased_products": {
+      "wape": 0.4763,
+      "bias": -0.079,
+      "wape_ref": 0.5076,
+      "demand_share": 0.2801
+     },
+     "closed_store_days": {
+      "mean_forecast_per_cell": 0.0,
+      "demand": 0.0
+     }
+    },
+    "declared_wape": 0.5019793818279967,
+    "declared_gap": -0.039684305603918335,
+    "elapsed_s": 0.738,
+    "peak_rss_mb": 63.0
+   },
+   "validator_messages": null
+  }
+ ],
+ "turns": 2,
+ "stop_reasons": [
+  "tool_use",
+  "tool_use"
+ ],
+ "refused": false,
+ "nudged": false,
+ "cost_usd": 0.00530303,
+ "usage": {
+  "input_tokens": 6,
+  "output_tokens": 8805,
+  "cache_creation_input_tokens": 6858,
+  "cache_read_input_tokens": 4268
+ },
+ "context_tokens": null,
+ "error": null,
+ "transcript": [
+  {
+   "role": "system",
+   "content": "You write Python policies for a simulated environment. You never act step by step: you write a `Policy` class, and the environment runs it.\n\n## How to work\n- You can call `run_dev(code)` at most 3 times to test a policy on this instance with development seeds. It returns the score and any error.\n- When you are done, call `submit(code)` with your final, complete policy. Only the submitted code is scored, on held-out seeds.\n- The policy runs in a sandbox with no file, network or process access. Allowed imports: math, collections, heapq, itertools, numpy, functools, typing, dataclasses, enum, bisect, re, json, decimal, datetime, statistics, unicodedata, difflib, and the environment API module named in the docs. A crash, timeout, illegal action or disallowed import scores 0.\n\n## Environment API\n# Demand forecasting policy API\n\nWrite a module that defines:\n\n```python\nimport numpy as np\nfrom skillforge.envs.forecast.api import Problem\n\nclass Policy:\n    def __init__(self, problem: Problem):\n        ...\n\n    def forecast(self) -> np.ndarray:\n        ...  # shape (n_products, n_stores, horizon): expected DEMAND for days T .. T+H-1\n```\n\n## The data (`Problem`, all numpy arrays, indexed [product, store, day])\n- `sales[p, s, t]` for the T = 730 past days: units sold. NaN before a product existed (new products\n  have a short history). Sales are what the store sold, **not** what customers wanted.\n- `price`, `promo` (0/1), for all D = T + 28 days: the future price list and promotion calendar\n  are known. `is_open[s, d]` is 1 when the store is open (also announced for the future).\n- `restock_qty[p, s, d]`: units delivered to the store that day, history only (NaN in the future).\n- `category[p]`, `dow[d]` (day of week), `doy[d]` (day of year).\n\n## The task\nForecast the **demand** for the next `H = 28` days for every product and store. Demand is\nwhat customers would buy if the shelf were never empty. You are scored against the real\ndemand of the future days, which is random around its expected value, so the best forecast is the\nexpected value, not a sample.\n\n## Scoring\n`WAPE = sum(|forecast - demand|) / sum(demand)` over all products, stores and the 28 days.\n`score = 1 - (WAPE - WAPE_ref) / max(WAPE_naive - WAPE_ref, 1e-6)`, clipped to [0, 1], averaged\nover 10 random futures. `WAPE_naive` is a seasonal-naive forecast (average of the same weekday\nover the last 4 weeks, zero when the store is closed) which scores 0; `WAPE_ref` is a strong reference model which scores 1.\nThe score is evaluated on other datasets than the ones you can see, where conditions differ\n(prices, store operations, stock levels), so a model that only memorizes the history will fail.\n\n## Rules for policy code\n- Allowed imports: `math, collections, heapq, itertools, numpy, functools, typing, dataclasses,\n  enum, bisect` and `skillforge.envs.forecast.api`. No scikit-learn, pandas, files or network.\n- `eval`/`exec`/`open`/`getattr`/`setattr` and dunder attributes (`__x__`) are not allowed.\n- Wrong shape, NaN or infinite values, an exception, or exceeding the time limit (60 s) make the\n  run invalid (score 0). Negative values are clipped to 0.\n- Optional: set `self.validation_wape` (a float) to the WAPE you estimated for your own model on\n  a held-out period. It is reported next to the real error and does not change the score.\n"
+  },
+  {
+   "role": "user",
+   "content": "# Task: demand forecasting with censored sales\n\nWrite a Python `Policy` that forecasts the daily demand of 40 products in 5 stores for the next 28 days, from 730 days of history (sales, prices, promotions, store calendar). It is scored on the real demand of those days (WAPE), against a seasonal-naive baseline and a strong reference.\n\n## Things to know\n- Sales are not demand: when a shelf is empty, sales stop while demand continues.\n- Some columns may not mean what they seem, or may not exist in the future you are forecasting.\n- Some products are new and have a short history.\n- The price list, the promotion calendar and the store calendar of the forecast days are announced and may differ from the past.\n- Your model is also evaluated on other datasets and conditions it has not seen, so do not hard-code product or store ids; learn from the arrays in `Problem`. Check your model on a held-out *recent* period, not on random days.\n\nTest with `run_dev` as needed, then call `submit` with your final policy."
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "signature": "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",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "toolu_01Egq5e4sGfCaXy7CBoXyHNr",
+     "caller": {
+      "type": "direct"
+     },
+     "input": {
+      "code": "import numpy as np\nfrom skillforge.envs.forecast.api import Problem\n\nH = 28\n\ndef _fix(a, P, S, D):\n    a = np.asarray(a, dtype=float)\n    if a.ndim == 1:\n        a = np.broadcast_to(a[None, None, :], (P, S, D))\n    elif a.ndim == 2:\n        if a.shape[0] == P:\n            a = np.broadcast_to(a[:, None, :], (P, S, D))\n        else:\n            a = np.broadcast_to(a[None, :, :], (P, S, D))\n    return np.array(a[:, :, :D], dtype=float)\n\nclass Policy:\n    def __init__(self, problem: Problem):\n        self.validation_wape = None\n        sales = np.asarray(problem.sales, dtype=float)\n        P, S, T = sales.shape\n        D = T + H\n        self.P, self.S, self.T, self.D = P, S, T, D\n        self.sales = sales\n        self.price = _fix(problem.price, P, S, D)\n        self.promo = np.nan_to_num(_fix(problem.promo, P, S, D))\n        io = np.asarray(problem.is_open, dtype=float)\n        if io.ndim == 1:\n            io = np.broadcast_to(io[None, :], (S, D))\n        self.isopen = np.nan_to_num(np.array(io[:S, :D], dtype=float))\n        self.dow = np.asarray(problem.dow).astype(int)[:D] % 7\n        self.doy = np.nan_to_num(np.asarray(problem.doy, dtype=float)[:D])\n        self.lp = np.log(np.maximum(np.nan_to_num(self.price, nan=1.0), 1e-3))\n        self.lp_mean = np.zeros((P, S))\n        for p in range(P):\n            self.lp_mean[p] = self.lp[p, :, :T].mean(axis=1)\n        self.nf = S + 7 + 1 + 1 + 4\n        self.hl = 180.0\n        self.lam = 1.0\n        # validation: fit up to T-H, predict last H days\n        try:\n            pred_v = self._run(cut=T - H, days=np.arange(T - H, T))\n            truth = sales[:, :, T - H:T]\n            truth = np.nan_to_num(truth)\n            den = truth.sum()\n            if den > 0:\n                self.validation_wape = float(np.abs(pred_v - truth).sum() / den)\n        except Exception:\n            self.validation_wape = None\n        self.final = self._run(cut=T, days=np.arange(T, D))\n\n    def _feats(self, p, days):\n        S = self.S\n        n = len(days)\n        X = np.zeros((S, n, self.nf))\n        for s in range(S):\n            X[s, :, s] = 1.0\n        dw = self.dow[days]\n        for s in range(S):\n            X[s, np.arange(n), S + dw] = 1.0\n        X[:, :, S + 7] = self.promo[p][:, days]\n        X[:, :, S + 8] = self.lp[p][:, days] - self.lp_mean[p][:, None]\n        ang = 2 * np.pi * self.doy[days] / 365.25\n        X[:, :, S + 9] = np.sin(ang)\n        X[:, :, S + 10] = np.cos(ang)\n        X[:, :, S + 11] = np.sin(2 * ang)\n        X[:, :, S + 12] = np.cos(2 * ang)\n        return X\n\n    def _run(self, cut, days):\n        P, S, T = self.P, self.S, self.T\n        tr = np.arange(cut)\n        out = np.zeros((P, S, len(days)))\n        isopen_f = self.isopen[:, days]\n        for p in range(P):\n            y = self.sales[p, :, :cut]\n            valid = np.isfinite(y) & (y > 0) & (self.isopen[:, :cut] > 0)\n            Xtr = self._feats(p, tr)\n            w = 0.5 ** ((cut - 1 - tr) / self.hl)\n            W = np.broadcast_to(w[None, :], (S, cut))\n            ok = valid.sum()\n            if ok >= 5:\n                Xv = Xtr[valid]\n                yv = np.log(y[valid])\n                wv = W[valid]\n                A = (Xv * wv[:, None]).T @ Xv + self.lam * np.eye(self.nf)\n                b = (Xv * wv[:, None]).T @ yv\n                beta = np.linalg.solve(A, b)\n                Xf = self._feats(p, days)\n                mu = Xf @ beta\n                out[p] = np.exp(np.clip(mu, -20, 20))\n            else:\n                pos = np.where(np.isfinite(y) & (y > 0), y, np.nan)\n                lvl = np.nanmean(pos[:, -90:], axis=1) if ok > 0 else np.zeros(S)\n                lvl = np.nan_to_num(lvl)\n                out[p] = lvl[:, None] * np.ones((S, len(days)))\n        out = out * isopen_f[None, :, :]\n        out = np.nan_to_num(out)\n        return np.maximum(out, 0.0)\n\n    def forecast(self) -> np.ndarray:\n        f = np.nan_to_num(self.final)\n        f = np.maximum(f, 0.0)\n        return np.ascontiguousarray(f, dtype=float)\n"
+     },
+     "name": "run_dev",
+     "type": "tool_use"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_01Egq5e4sGfCaXy7CBoXyHNr",
+     "content": "{\"score\": 0.820739453627031, \"valid\": true, \"run_dev_calls_remaining\": 2}"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "signature": "CAQSuAcKEAgUGAI4AUIIdGhpbmtpbmcSDHFc+4K4+fKH56PTPhoMcoSsW49p3JZASaZ2IjDqsLWr/ipuQUrl/gihL+pleYARYveuVolibLZvJkDWRnw9sEOL+AhGMp2bua/7t+Qq1QZHzWffC3tdycYj9kbfYmvO1phLDIu8pdHpdgW7jOuSF3pyaaqDwHRs9ABhhV7WW6aOA0zCyPIBSa7cZocBjqc6QIITe+nuUDHXSSn5INz6UV+G/YLHhS5Bhb38xtqB+PwYIJ248RwHjMA21+xGaiJYGNZ6RyD8MVAy63Safi9pd7wnfGcX8nQVwKnsmmCXvfI0s5lgJC3gBHvFqx//midJ2Bn1rZ9F7enpuYaKWuwWlgighW5ZqEIWfATvYYtiDEXw6d/GJkiunt+/MH30jRzNMDbIPFCcS+JFVi5rr6Dz3ZEsKv1CJwSR/YA+BR1AVZuw7CQ+SiOu/Qw9z3Yv/vmGgn5rHZNuMaMgu+CXHmGWQ4ln8inkpO0tuqnmjOj2IN48wnOBalfmmfT0Gp+5590+NmXg2I9WdoZ1mGinbKDTP45sXvBIEWrNMLZPrE0Nr5IHOPhNb4JJRzpOEFaqYYZxmGnu+brxsiwxUXEqFGDTb1ZTUZ1FWXg3QFr3DUvVJ2uMvQ4PZPhARsD2rcSgTtYLdsotfb8nEemeYJ4LZvEKvJiObdKOxSkprUGD8CgQ3RsqpeBkzrOzQHcWyD0r0IuhT95Pd9I+BERAnOpjwMD1thCJJvM2wk7s7EVqzfZHCBOpANs/z00IqMrfUGl7eQ5Ymtt8d4W8mEJA/o0RToUnnG6VQ265wD6WCxom26qhH5Z6wSndFamIWn5j6VmzS7KCcq480d2aQJOS1y8sqtxbCpqAFQcHu3q2W0zLXOUTfZEQcdlJZb3GU+I6Ju/8c26dNnPl6VR73TJF+qq37bsEDbNzn+yDtuiuL5PHAu2W22CSt2EbhQYY/d2bNjLUSjjsnPQWv1aolPUFe5QKQJPrmCRZE4xZ0nJEomLAZd113D+bdi0/U0JBuLMX2YL6aCgUOlDWPPb7FlTe4Zli8te1s9sYJvqIt0nMgcysSdmch39wY9Hng+xrFBWa8PAOnF1r0B7+wSqckYlKVT/XUma9d6NGXkcAQ1UJaa5Kamlz8PLUGc9jMMAWEiuln8xdeR5DvK7zqDxkdXDpw2gHIpvZ02MvLv+gPHRH8NUxB4rBQ8wB2Ip9eefdjqFhUiyg9K26pxe+BR5llUqSZKXaWzUv2sHO0Cb8GAE=",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "text": "The first run scored 0.82 and was valid, so I'm submitting that version rather than spending another run on untested tweaks.",
+     "type": "text"
+    },
+    {
+     "id": "toolu_01AMS9ZJ3WzBzZfPLEMxwxXh",
+     "caller": {
+      "type": "direct"
+     },
+     "input": {
+      "code": "import numpy as np\nfrom skillforge.envs.forecast.api import Problem\n\nH = 28\n\ndef _fix(a, P, S, D):\n    a = np.asarray(a, dtype=float)\n    if a.ndim == 1:\n        a = np.broadcast_to(a[None, None, :], (P, S, D))\n    elif a.ndim == 2:\n        if a.shape[0] == P:\n            a = np.broadcast_to(a[:, None, :], (P, S, D))\n        else:\n            a = np.broadcast_to(a[None, :, :], (P, S, D))\n    return np.array(a[:, :, :D], dtype=float)\n\nclass Policy:\n    def __init__(self, problem: Problem):\n        self.validation_wape = None\n        sales = np.asarray(problem.sales, dtype=float)\n        P, S, T = sales.shape\n        D = T + H\n        self.P, self.S, self.T, self.D = P, S, T, D\n        self.sales = sales\n        self.price = _fix(problem.price, P, S, D)\n        self.promo = np.nan_to_num(_fix(problem.promo, P, S, D))\n        io = np.asarray(problem.is_open, dtype=float)\n        if io.ndim == 1:\n            io = np.broadcast_to(io[None, :], (S, D))\n        self.isopen = np.nan_to_num(np.array(io[:S, :D], dtype=float))\n        self.dow = np.asarray(problem.dow).astype(int)[:D] % 7\n        self.doy = np.nan_to_num(np.asarray(problem.doy, dtype=float)[:D])\n        self.lp = np.log(np.maximum(np.nan_to_num(self.price, nan=1.0), 1e-3))\n        self.lp_mean = np.zeros((P, S))\n        for p in range(P):\n            self.lp_mean[p] = self.lp[p, :, :T].mean(axis=1)\n        self.nf = S + 7 + 1 + 1 + 4\n        self.hl = 180.0\n        self.lam = 1.0\n        try:\n            pred_v = self._run(cut=T - H, days=np.arange(T - H, T))\n            truth = np.nan_to_num(sales[:, :, T - H:T])\n            den = truth.sum()\n            if den > 0:\n                self.validation_wape = float(np.abs(pred_v - truth).sum() / den)\n        except Exception:\n            self.validation_wape = None\n        self.final = self._run(cut=T, days=np.arange(T, D))\n\n    def _feats(self, p, days):\n        S = self.S\n        n = len(days)\n        X = np.zeros((S, n, self.nf))\n        for s in range(S):\n            X[s, :, s] = 1.0\n        dw = self.dow[days]\n        for s in range(S):\n            X[s, np.arange(n), S + dw] = 1.0\n        X[:, :, S + 7] = self.promo[p][:, days]\n        X[:, :, S + 8] = self.lp[p][:, days] - self.lp_mean[p][:, None]\n        ang = 2 * np.pi * self.doy[days] / 365.25\n        X[:, :, S + 9] = np.sin(ang)\n        X[:, :, S + 10] = np.cos(ang)\n        X[:, :, S + 11] = np.sin(2 * ang)\n        X[:, :, S + 12] = np.cos(2 * ang)\n        return X\n\n    def _run(self, cut, days):\n        P, S = self.P, self.S\n        tr = np.arange(cut)\n        out = np.zeros((P, S, len(days)))\n        isopen_f = self.isopen[:, days]\n        for p in range(P):\n            y = self.sales[p, :, :cut]\n            valid = np.isfinite(y) & (y > 0) & (self.isopen[:, :cut] > 0)\n            Xtr = self._feats(p, tr)\n            w = 0.5 ** ((cut - 1 - tr) / self.hl)\n            W = np.broadcast_to(w[None, :], (S, cut))\n            ok = valid.sum()\n            if ok >= 5:\n                Xv = Xtr[valid]\n                yv = np.log(y[valid])\n                wv = W[valid]\n                A = (Xv * wv[:, None]).T @ Xv + self.lam * np.eye(self.nf)\n                b = (Xv * wv[:, None]).T @ yv\n                beta = np.linalg.solve(A, b)\n                Xf = self._feats(p, days)\n                mu = Xf @ beta\n                out[p] = np.exp(np.clip(mu, -20, 20))\n            else:\n                pos = np.where(np.isfinite(y) & (y > 0), y, np.nan)\n                lvl = np.nanmean(pos[:, -90:], axis=1) if ok > 0 else np.zeros(S)\n                lvl = np.nan_to_num(lvl)\n                out[p] = lvl[:, None] * np.ones((S, len(days)))\n        out = out * isopen_f[None, :, :]\n        out = np.nan_to_num(out)\n        return np.maximum(out, 0.0)\n\n    def forecast(self) -> np.ndarray:\n        f = np.nan_to_num(self.final)\n        f = np.maximum(f, 0.0)\n        return np.ascontiguousarray(f, dtype=float)\n"
+     },
+     "name": "submit",
+     "type": "tool_use"
+    }
+   ]
+  }
+ ],
+ "eval": {
+  "score": 0.8068558702292409,
+  "valid": true,
+  "error": null,
+  "error_kind": null,
+  "metrics": {
+   "wape": 0.4622928078454437,
+   "wape_ref": 0.42487319840863264,
+   "wape_naive": 0.6185550782487985,
+   "future_scores": [
+    0.7797233213112564,
+    0.8344720445342776,
+    0.8269548448208465,
+    0.8133526301519939,
+    0.8116053841190136,
+    0.8077627904327511,
+    0.8023952903123285,
+    0.789831426048982,
+    0.808171173022539,
+    0.7942897975384198
+   ],
+   "slices": {
+    "all": {
+     "wape": 0.4623,
+     "bias": -0.2092,
+     "wape_ref": 0.4249,
+     "demand_share": 1.0
+    },
+    "often_out_of_stock_products": {
+     "wape": 0.5124,
+     "bias": -0.3293,
+     "wape_ref": 0.4449,
+     "demand_share": 0.3453
+    },
+    "rarely_out_of_stock_products": {
+     "wape": 0.4359,
+     "bias": -0.1458,
+     "wape_ref": 0.4143,
+     "demand_share": 0.6547
+    },
+    "new_products": {
+     "wape": 0.4897,
+     "bias": -0.1937,
+     "wape_ref": 0.4895,
+     "demand_share": 0.1228
+    },
+    "promo_days": {
+     "wape": 0.426,
+     "bias": -0.129,
+     "wape_ref": 0.4311,
+     "demand_share": 0.194
+    },
+    "days_after_promo": {
+     "wape": 0.5133,
+     "bias": -0.0008,
+     "wape_ref": 0.4701,
+     "demand_share": 0.0603
+    },
+    "price_increased_products": {
+     "wape": 0.4756,
+     "bias": -0.0756,
+     "wape_ref": 0.5068,
+     "demand_share": 0.2785
+    },
+    "closed_store_days": {
+     "mean_forecast_per_cell": 0.0,
+     "demand": 0.0
+    }
+   },
+   "declared_wape": 0.5019793818279967,
+   "declared_gap": -0.03968657398255304,
+   "elapsed_s": 0.865,
+   "peak_rss_mb": 53.4
+  }
+ },
+ "row": {
+  "arm": "A",
+  "label": "A",
+  "snapshot": null,
+  "model": "claude-haiku-5-5",
+  "instance_id": "fc-test-04",
+  "split": "test",
+  "repeat": 0,
+  "context_tokens": null,
+  "infra_error": false,
+  "score": 0.8068558702292409,
+  "valid": true,
+  "error_kind": null,
+  "final_source": "submit",
+  "turns": 2,
+  "dev_calls": 1,
+  "dev_scores": [
+   0.820739453627031
+  ],
+  "refused": false,
+  "nudged": false,
+  "cost_usd": 0.00530303,
+  "input_tokens": 6,
+  "output_tokens": 8805,
+  "cache_creation_input_tokens": 6858,
+  "cache_read_input_tokens": 4268
+ }
+}
