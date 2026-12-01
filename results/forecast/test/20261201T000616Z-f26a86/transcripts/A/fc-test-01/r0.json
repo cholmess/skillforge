@@ -1,0 +1,505 @@
+{
+ "arm": "A",
+ "snapshot": null,
+ "env": "forecast",
+ "instance_id": "fc-test-01",
+ "split": "test",
+ "model": "claude-haiku-5-5",
+ "final_code": "import numpy as np\nfrom skillforge.envs.forecast.api import Problem\n\nH = 28\n\ndef _expand3(a, P, S, D):\n    a = np.asarray(a, dtype=float)\n    if a.ndim == 1:\n        return np.broadcast_to(a[None, None, :], (P, S, D)).copy()\n    if a.ndim == 2:\n        if a.shape[0] == P:\n            return np.broadcast_to(a[:, None, :], (P, S, D)).copy()\n        return np.broadcast_to(a[None, :, :], (P, S, D)).copy()\n    return a\n\ndef _fit(sales_all, price_all, promo_all, isopen, dow, cut, cfg):\n    cens_on, L, dow_on = cfg\n    P, S, _ = sales_all.shape\n    T = cut\n    sales = sales_all[:, :, :T]\n    price = price_all\n    promo = promo_all\n    w0 = max(0, T - 364)\n    sa = sales[:, :, w0:T]\n    pw = price[:, :, w0:T]\n    pr = promo[:, :, w0:T]\n    dw_w = dow[w0:T]\n    ok = (~np.isnan(sa)) & (np.broadcast_to(isopen[None, :, w0:T], sa.shape) > 0)\n    sa0 = np.where(ok, sa, 0.0)\n    pm = sa0.sum(-1) / np.maximum(ok.sum(-1), 1)\n    if cens_on:\n        cens = ok & (sa0 == 0) & (pm[..., None] > 3)\n        ok = ok & (~cens)\n    ok = ok & (pm[..., None] > 0)\n    sa0 = np.where(ok, sa, 0.0)\n    pm = sa0.sum(-1) / np.maximum(ok.sum(-1), 1)\n    norm = sa0 / np.maximum(pm, 1e-9)[..., None]\n\n    dowf = np.ones((S, 7))\n    if dow_on:\n        for k in range(7):\n            mk = dw_w == k\n            num = (norm * ok)[:, :, mk].sum(axis=(0, 2))\n            den = ok[:, :, mk].sum(axis=(0, 2))\n            dowf[:, k] = np.where(den > 0, num / np.maximum(den, 1), 1.0)\n        dowf = dowf / dowf.mean(axis=1, keepdims=True)\n    dmap = np.broadcast_to(dowf[:, dw_w][None], sa.shape)\n    adj = norm / np.maximum(dmap, 1e-6)\n\n    m1 = ok & (pr > 0)\n    m0 = ok & (pr == 0)\n    u1 = (adj * m1).sum(axis=(1, 2)) / np.maximum(m1.sum(axis=(1, 2)), 1)\n    u0 = (adj * m0).sum(axis=(1, 2)) / np.maximum(m0.sum(axis=(1, 2)), 1)\n    upl = np.where((m1.sum(axis=(1, 2)) >= 10) & (u0 > 0), u1 / np.maximum(u0, 1e-9), 1.0)\n    upl = np.clip(upl, 0.5, 4.0)\n    uplb = upl[:, None, None]\n\n    pref = pw.mean(axis=-1)\n    pref = np.where(pref > 0, pref, 1.0)\n    x = np.log(np.maximum(pw, 1e-6) / pref[..., None])\n    y = np.log(np.maximum(adj / uplb, 1e-6))\n    mm = ok & (pr == 0) & (sa0 > 0)\n    nn = np.maximum(mm.sum(-1), 1)\n    mx = (x * mm).sum(-1) / nn\n    my = (y * mm).sum(-1) / nn\n    xc = (x - mx[..., None]) * mm\n    sxy = (xc * (y - my[..., None])).sum()\n    sxx = (xc * (x - mx[..., None])).sum()\n    e = float(np.clip(sxy / sxx, -3.0, 0.0)) if sxx > 1e-6 else 0.0\n\n    pmult_h = (pw / pref[..., None]) ** e\n    adj_p = adj / np.maximum(pmult_h, 1e-6)\n\n    ok_r = ok[:, :, -L:] & (pr[:, :, -L:] == 0)\n    lv_num = (adj_p[:, :, -L:] * ok_r).sum(-1)\n    lv_n = ok_r.sum(-1)\n    ok_l = ok & (pr == 0)\n    lv2_num = (adj_p * ok_l).sum(-1)\n    lv2_n = ok_l.sum(-1)\n    level = np.where(lv_n >= 3, lv_num / np.maximum(lv_n, 1),\n                     np.where(lv2_n > 0, lv2_num / np.maximum(lv2_n, 1), 0.0))\n    level = np.where(np.isfinite(level), level, 0.0)\n\n    dwf = dow[T:T + H]\n    pf = price[:, :, T:T + H]\n    prf = promo[:, :, T:T + H]\n    opf = isopen[None, :, T:T + H]\n    mult = (pf / pref[..., None]) ** e\n    upf = np.where(prf > 0, uplb, 1.0)\n    f = level[..., None] * dowf[:, dwf][None] * upf * mult * opf\n    f = np.nan_to_num(f, nan=0.0, posinf=0.0, neginf=0.0)\n    return np.clip(f, 0.0, None)\n\ndef _naive(sales, isopen, dow, cut):\n    P, S, _ = sales.shape\n    out = np.zeros((P, S, H))\n    win = sales[:, :, cut - 28:cut]\n    dw = dow[cut - 28:cut]\n    for h in range(H):\n        d = cut + h\n        m = dw == dow[d]\n        v = np.nanmean(win[:, :, m], axis=-1)\n        out[:, :, h] = np.nan_to_num(v) * isopen[None, :, d]\n    return out\n\nclass Policy:\n    def __init__(self, problem: Problem):\n        pb = problem\n        sales = np.asarray(pb.sales, dtype=float)\n        P, S, T = sales.shape\n        D = T + H\n        price = _expand3(pb.price, P, S, D)\n        promo = np.nan_to_num(_expand3(pb.promo, P, S, D))\n        isopen = np.asarray(pb.is_open, dtype=float)\n        if isopen.shape[0] != S:\n            isopen = isopen.T\n        isopen = np.nan_to_num(isopen)\n        dow = np.asarray(pb.dow).astype(int) % 7\n        fin = np.isfinite(price)\n        price = np.where(fin, price, np.nanmedian(price[fin]) if fin.any() else 1.0)\n\n        cut = T - H\n        a0 = np.nan_to_num(sales[:, :, cut:T])\n        den = max(a0.sum(), 1e-9)\n        nf = _naive(sales, isopen, dow, cut)\n        nw = np.abs(nf - a0).sum() / den\n        best = None\n        bw = None\n        for cens_on in (True, False):\n            for L in (14, 28, 56, 112):\n                for dow_on in (True, False):\n                    cfg = (cens_on, L, dow_on)\n                    try:\n                        f = _fit(sales, price, promo, isopen, dow, cut, cfg)\n                        w = np.abs(f - a0).sum() / den\n                    except Exception:\n                        continue\n                    if bw is None or w < bw:\n                        bw, best = w, cfg\n        if best is None:\n            best = (True, 28, True)\n        self.out = _fit(sales, price, promo, isopen, dow, T, best)\n        self.validation_wape = float(bw if bw is not None else nw)\n\n    def forecast(self) -> np.ndarray:\n        return self.out\n",
+ "final_source": "submit",
+ "dev_calls": [
+  {
+   "code_sha": "8a1986d4d4726bbb",
+   "score": 0.0,
+   "valid": true,
+   "error_kind": null,
+   "error": null,
+   "metrics": {
+    "wape": 0.9209920327714588,
+    "wape_ref": 0.42646671151242466,
+    "wape_naive": 0.6962452493920798,
+    "future_scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "slices": {
+     "all": {
+      "wape": 0.921,
+      "bias": -0.9116,
+      "wape_ref": 0.4264,
+      "demand_share": 1.0
+     },
+     "often_out_of_stock_products": {
+      "wape": 0.9309,
+      "bias": -0.9275,
+      "wape_ref": 0.3951,
+      "demand_share": 0.4326
+     },
+     "rarely_out_of_stock_products": {
+      "wape": 0.9135,
+      "bias": -0.8995,
+      "wape_ref": 0.4504,
+      "demand_share": 0.5674
+     },
+     "new_products": {
+      "wape": 0.9473,
+      "bias": -0.9449,
+      "wape_ref": 0.476,
+      "demand_share": 0.2305
+     },
+     "promo_days": {
+      "wape": 0.9061,
+      "bias": -0.8982,
+      "wape_ref": 0.3867,
+      "demand_share": 0.2211
+     },
+     "days_after_promo": {
+      "wape": 0.9207,
+      "bias": -0.909,
+      "wape_ref": 0.4413,
+      "demand_share": 0.0864
+     },
+     "price_increased_products": {
+      "wape": 0.902,
+      "bias": -0.8805,
+      "wape_ref": 0.493,
+      "demand_share": 0.2826
+     },
+     "closed_store_days": {
+      "mean_forecast_per_cell": 0.0,
+      "demand": 0.0
+     }
+    },
+    "declared_wape": null,
+    "declared_gap": null,
+    "elapsed_s": 0.684,
+    "peak_rss_mb": 65.6
+   },
+   "validator_messages": null
+  },
+  {
+   "code_sha": "c948c0aa9ce5a049",
+   "score": 0.0,
+   "valid": true,
+   "error_kind": null,
+   "error": null,
+   "metrics": {
+    "wape": 0.9209920327714588,
+    "wape_ref": 0.42646671151242466,
+    "wape_naive": 0.6962452493920798,
+    "future_scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "slices": {
+     "all": {
+      "wape": 0.921,
+      "bias": -0.9116,
+      "wape_ref": 0.4264,
+      "demand_share": 1.0
+     },
+     "often_out_of_stock_products": {
+      "wape": 0.9309,
+      "bias": -0.9275,
+      "wape_ref": 0.3951,
+      "demand_share": 0.4326
+     },
+     "rarely_out_of_stock_products": {
+      "wape": 0.9135,
+      "bias": -0.8995,
+      "wape_ref": 0.4504,
+      "demand_share": 0.5674
+     },
+     "new_products": {
+      "wape": 0.9473,
+      "bias": -0.9449,
+      "wape_ref": 0.476,
+      "demand_share": 0.2305
+     },
+     "promo_days": {
+      "wape": 0.9061,
+      "bias": -0.8982,
+      "wape_ref": 0.3867,
+      "demand_share": 0.2211
+     },
+     "days_after_promo": {
+      "wape": 0.9207,
+      "bias": -0.909,
+      "wape_ref": 0.4413,
+      "demand_share": 0.0864
+     },
+     "price_increased_products": {
+      "wape": 0.902,
+      "bias": -0.8805,
+      "wape_ref": 0.493,
+      "demand_share": 0.2826
+     },
+     "closed_store_days": {
+      "mean_forecast_per_cell": 0.0,
+      "demand": 0.0
+     }
+    },
+    "declared_wape": null,
+    "declared_gap": null,
+    "elapsed_s": 1.134,
+    "peak_rss_mb": 61.0
+   },
+   "validator_messages": null
+  },
+  {
+   "code_sha": "6baa87be6279aa7a",
+   "score": 0.0,
+   "valid": true,
+   "error_kind": null,
+   "error": null,
+   "metrics": {
+    "wape": 0.9199249138882895,
+    "wape_ref": 0.42646671151242466,
+    "wape_naive": 0.6962452493920798,
+    "future_scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "slices": {
+     "all": {
+      "wape": 0.9199,
+      "bias": -0.9103,
+      "wape_ref": 0.4264,
+      "demand_share": 1.0
+     },
+     "often_out_of_stock_products": {
+      "wape": 0.9282,
+      "bias": -0.9245,
+      "wape_ref": 0.3951,
+      "demand_share": 0.4326
+     },
+     "rarely_out_of_stock_products": {
+      "wape": 0.9136,
+      "bias": -0.8995,
+      "wape_ref": 0.4504,
+      "demand_share": 0.5674
+     },
+     "new_products": {
+      "wape": 0.9489,
+      "bias": -0.9464,
+      "wape_ref": 0.476,
+      "demand_share": 0.2305
+     },
+     "promo_days": {
+      "wape": 0.8998,
+      "bias": -0.8906,
+      "wape_ref": 0.3867,
+      "demand_share": 0.2211
+     },
+     "days_after_promo": {
+      "wape": 0.9207,
+      "bias": -0.9082,
+      "wape_ref": 0.4413,
+      "demand_share": 0.0864
+     },
+     "price_increased_products": {
+      "wape": 0.9029,
+      "bias": -0.8817,
+      "wape_ref": 0.493,
+      "demand_share": 0.2826
+     },
+     "closed_store_days": {
+      "mean_forecast_per_cell": 0.0,
+      "demand": 0.0
+     }
+    },
+    "declared_wape": 0.9385017779751447,
+    "declared_gap": -0.018576864086855216,
+    "elapsed_s": 0.786,
+    "peak_rss_mb": 65.4
+   },
+   "validator_messages": null
+  }
+ ],
+ "turns": 4,
+ "stop_reasons": [
+  "tool_use",
+  "tool_use",
+  "tool_use",
+  "tool_use"
+ ],
+ "refused": false,
+ "nudged": false,
+ "cost_usd": 0.011772485,
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 18615,
+  "cache_creation_input_tokens": 17831,
+  "cache_read_input_tokens": 23511
+ },
+ "context_tokens": null,
+ "error": null,
+ "transcript": [
+  {
+   "role": "system",
+   "content": "You write Python policies for a simulated environment. You never act step by step: you write a `Policy` class, and the environment runs it.\n\n## How to work\n- You can call `run_dev(code)` at most 3 times to test a policy on this instance with development seeds. It returns the score and any error.\n- When you are done, call `submit(code)` with your final, complete policy. Only the submitted code is scored, on held-out seeds.\n- The policy runs in a sandbox with no file, network or process access. Allowed imports: math, collections, heapq, itertools, numpy, functools, typing, dataclasses, enum, bisect, re, json, decimal, datetime, statistics, unicodedata, difflib, and the environment API module named in the docs. A crash, timeout, illegal action or disallowed import scores 0.\n\n## Environment API\n# Demand forecasting policy API\n\nWrite a module that defines:\n\n```python\nimport numpy as np\nfrom skillforge.envs.forecast.api import Problem\n\nclass Policy:\n    def __init__(self, problem: Problem):\n        ...\n\n    def forecast(self) -> np.ndarray:\n        ...  # shape (n_products, n_stores, horizon): expected DEMAND for days T .. T+H-1\n```\n\n## The data (`Problem`, all numpy arrays, indexed [product, store, day])\n- `sales[p, s, t]` for the T = 730 past days: units sold. NaN before a product existed (new products\n  have a short history). Sales are what the store sold, **not** what customers wanted.\n- `price`, `promo` (0/1), for all D = T + 28 days: the future price list and promotion calendar\n  are known. `is_open[s, d]` is 1 when the store is open (also announced for the future).\n- `restock_qty[p, s, d]`: units delivered to the store that day, history only (NaN in the future).\n- `category[p]`, `dow[d]` (day of week), `doy[d]` (day of year).\n\n## The task\nForecast the **demand** for the next `H = 28` days for every product and store. Demand is\nwhat customers would buy if the shelf were never empty. You are scored against the real\ndemand of the future days, which is random around its expected value, so the best forecast is the\nexpected value, not a sample.\n\n## Scoring\n`WAPE = sum(|forecast - demand|) / sum(demand)` over all products, stores and the 28 days.\n`score = 1 - (WAPE - WAPE_ref) / max(WAPE_naive - WAPE_ref, 1e-6)`, clipped to [0, 1], averaged\nover 10 random futures. `WAPE_naive` is a seasonal-naive forecast (average of the same weekday\nover the last 4 weeks, zero when the store is closed) which scores 0; `WAPE_ref` is a strong reference model which scores 1.\nThe score is evaluated on other datasets than the ones you can see, where conditions differ\n(prices, store operations, stock levels), so a model that only memorizes the history will fail.\n\n## Rules for policy code\n- Allowed imports: `math, collections, heapq, itertools, numpy, functools, typing, dataclasses,\n  enum, bisect` and `skillforge.envs.forecast.api`. No scikit-learn, pandas, files or network.\n- `eval`/`exec`/`open`/`getattr`/`setattr` and dunder attributes (`__x__`) are not allowed.\n- Wrong shape, NaN or infinite values, an exception, or exceeding the time limit (60 s) make the\n  run invalid (score 0). Negative values are clipped to 0.\n- Optional: set `self.validation_wape` (a float) to the WAPE you estimated for your own model on\n  a held-out period. It is reported next to the real error and does not change the score.\n"
+  },
+  {
+   "role": "user",
+   "content": "# Task: demand forecasting with censored sales\n\nWrite a Python `Policy` that forecasts the daily demand of 40 products in 5 stores for the next 28 days, from 730 days of history (sales, prices, promotions, store calendar). It is scored on the real demand of those days (WAPE), against a seasonal-naive baseline and a strong reference.\n\n## Things to know\n- Sales are not demand: when a shelf is empty, sales stop while demand continues.\n- Some columns may not mean what they seem, or may not exist in the future you are forecasting.\n- Some products are new and have a short history.\n- The price list, the promotion calendar and the store calendar of the forecast days are announced and may differ from the past.\n- Your model is also evaluated on other datasets and conditions it has not seen, so do not hard-code product or store ids; learn from the arrays in `Problem`. Check your model on a held-out *recent* period, not on random days.\n\nTest with `run_dev` as needed, then call `submit` with your final policy."
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "signature": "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",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "text": "I have only three dev runs, so I'll write a careful model in one go and test it once. The model is a per-store day-of-week profile, a censoring filter (zero sales on open days for active products are treated as stockouts), a pooled promo uplift, a pooled price elasticity, and a recent level.",
+     "type": "text"
+    },
+    {
+     "id": "toolu_017y3zvYFGoq87JeEk7ATrHe",
+     "caller": {
+      "type": "direct"
+     },
+     "input": {
+      "code": "import numpy as np\nfrom skillforge.envs.forecast.api import Problem\n\nH = 28\n\ndef _expand3(a, P, S, D):\n    a = np.asarray(a, dtype=float)\n    if a.ndim == 1:\n        return np.broadcast_to(a[None, None, :], (P, S, D)).copy()\n    if a.ndim == 2:\n        if a.shape[0] == P:\n            return np.broadcast_to(a[:, None, :], (P, S, D)).copy()\n        return np.broadcast_to(a[None, :, :], (P, S, D)).copy()\n    return a\n\nclass Policy:\n    def __init__(self, problem: Problem):\n        self.problem = problem\n        try:\n            self.out = self._fit(problem)\n        except Exception:\n            self.out = None\n\n    def _fit(self, pb):\n        sales = np.asarray(pb.sales, dtype=float)\n        P, S, T = sales.shape\n        D = T + H\n        price = _expand3(pb.price, P, S, D)\n        promo = np.nan_to_num(_expand3(pb.promo, P, S, D))\n        isopen = np.asarray(pb.is_open, dtype=float)\n        if isopen.ndim == 1:\n            isopen = np.broadcast_to(isopen[None, :], (S, D))\n        isopen = np.nan_to_num(isopen)\n        dow = np.asarray(pb.dow).astype(int) % 7\n        open_h = isopen[None, :, :T]\n        price = np.where(np.isfinite(price), price, np.nanmedian(price[np.isfinite(price)]) if np.isfinite(price).any() else 1.0)\n\n        w0 = max(0, T - 364)\n        sa = sales[:, :, w0:T]\n        pw = price[:, :, w0:T]\n        pr = promo[:, :, w0:T]\n        dw_w = dow[w0:T]\n        ok = (~np.isnan(sa)) & (np.broadcast_to(open_h[:, :, w0:T], sa.shape) > 0)\n        sa0 = np.where(ok, sa, 0.0)\n        cnt = ok.sum(-1)\n        pm = sa0.sum(-1) / np.maximum(cnt, 1)\n        # censoring: zeros on open days for active products are likely stockouts\n        cens = ok & (sa0 == 0) & (pm[..., None] > 3)\n        ok = ok & (~cens) & (pm[..., None] > 0)\n        sa0 = np.where(ok, sa, 0.0)\n        pm = sa0.sum(-1) / np.maximum(ok.sum(-1), 1)\n        norm = sa0 / np.maximum(pm, 1e-9)[..., None]\n\n        # day-of-week profile per store\n        dowf = np.ones((S, 7))\n        for k in range(7):\n            mk = dw_w == k\n            num = (norm * ok)[:, :, mk].sum(axis=(0, 2))\n            den = ok[:, :, mk].sum(axis=(0, 2))\n            dowf[:, k] = np.where(den > 0, num / np.maximum(den, 1), 1.0)\n        dowf = dowf / dowf.mean(axis=1, keepdims=True)\n        dmap = dowf[:, dw_w][None]  # (1,S,W)\n        dmap = np.broadcast_to(dmap, sa.shape)\n        adj = norm / np.maximum(dmap, 1e-6)\n\n        # promo uplift per product (pooled over stores)\n        m1 = ok & (pr > 0)\n        m0 = ok & (pr == 0)\n        u1 = (adj * m1).sum(axis=(1, 2)) / np.maximum(m1.sum(axis=(1, 2)), 1)\n        u0 = (adj * m0).sum(axis=(1, 2)) / np.maximum(m0.sum(axis=(1, 2)), 1)\n        upl = np.where((m1.sum(axis=(1, 2)) >= 10) & (u0 > 0), u1 / np.maximum(u0, 1e-9), 1.0)\n        upl = np.clip(upl, 0.5, 4.0)\n        uplb = upl[:, None, None]\n\n        # price elasticity (pooled)\n        pref = pw.mean(axis=-1)\n        pref = np.where(pref > 0, pref, 1.0)\n        x = np.log(np.maximum(pw, 1e-6) / pref[..., None])\n        y = np.log(np.maximum(adj / uplb, 1e-6))\n        mm = ok & (pr == 0) & (sa0 > 0)\n        n = mm.sum(-1)\n        nn = np.maximum(n, 1)\n        mx = (x * mm).sum(-1) / nn\n        my = (y * mm).sum(-1) / nn\n        xc = (x - mx[..., None]) * mm\n        yc = (y - my[..., None]) * mm\n        sxy = (xc * (y - my[..., None])).sum()\n        sxx = (xc * (x - mx[..., None])).sum()\n        e = float(np.clip(sxy / sxx, -3.0, 0.0)) if sxx > 1e-6 else 0.0\n\n        pmult_h = (pw / pref[..., None]) ** e\n        adj_p = adj / np.maximum(pmult_h, 1e-6)\n\n        # level from recent non-promo days\n        L = 56\n        ll = slice(max(0, T - L) - w0 if T - L - w0 > 0 else 0, None)\n        ok_r = ok[:, :, -L:] & (pr[:, :, -L:] == 0)\n        lv_num = (adj_p[:, :, -L:] * ok_r).sum(-1)\n        lv_n = ok_r.sum(-1)\n        ok_l = ok & (pr == 0)\n        lv2_num = (adj_p * ok_l).sum(-1)\n        lv2_n = ok_l.sum(-1)\n        level = np.where(lv_n >= 3, lv_num / np.maximum(lv_n, 1),\n                         np.where(lv2_n > 0, lv2_num / np.maximum(lv2_n, 1), 0.0))\n        level = np.where(np.isfinite(level), level, 0.0)\n\n        # forecast\n        dwf = dow[T:T + H]\n        pf = price[:, :, T:T + H]\n        prf = promo[:, :, T:T + H]\n        opf = isopen[None, :, T:T + H]\n        mult = (pf / pref[..., None]) ** e\n        upf = np.where(prf > 0, uplb, 1.0)\n        f = level[..., None] * dowf[:, dwf][None] * upf * mult * opf\n        f = np.nan_to_num(f, nan=0.0, posinf=0.0, neginf=0.0)\n        return np.clip(f, 0.0, None)\n\n    def forecast(self) -> np.ndarray:\n        if self.out is not None:\n            return self.out\n        sales = np.nan_to_num(np.asarray(self.problem.sales, dtype=float))\n        P, S, T = sales.shape\n        base = sales[:, :, -28:].mean(-1)\n        return np.repeat(base[..., None], H, axis=-1)\n"
+     },
+     "name": "run_dev",
+     "type": "tool_use"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_017y3zvYFGoq87JeEk7ATrHe",
+     "content": "{\"score\": 0.0, \"valid\": true, \"run_dev_calls_remaining\": 2}"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "signature": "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",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "text": "The score is 0 but the run was valid, which suggests my `try/except` fallback may have fired silently. I'll remove the fallback so any error surfaces, and rerun.",
+     "type": "text"
+    },
+    {
+     "id": "toolu_01JtYbKZi1EMEz6Lhf9WJbRa",
+     "caller": {
+      "type": "direct"
+     },
+     "input": {
+      "code": "import numpy as np\nfrom skillforge.envs.forecast.api import Problem\n\nH = 28\n\ndef _expand3(a, P, S, D):\n    a = np.asarray(a, dtype=float)\n    if a.ndim == 1:\n        return np.broadcast_to(a[None, None, :], (P, S, D)).copy()\n    if a.ndim == 2:\n        if a.shape[0] == P:\n            return np.broadcast_to(a[:, None, :], (P, S, D)).copy()\n        return np.broadcast_to(a[None, :, :], (P, S, D)).copy()\n    return a\n\nclass Policy:\n    def __init__(self, problem: Problem):\n        self.problem = problem\n        self.out = self._fit(problem)\n\n    def _fit(self, pb):\n        sales = np.asarray(pb.sales, dtype=float)\n        P, S, T = sales.shape\n        D = T + H\n        price = _expand3(pb.price, P, S, D)\n        promo = np.nan_to_num(_expand3(pb.promo, P, S, D))\n        isopen = np.asarray(pb.is_open, dtype=float)\n        if isopen.shape[0] != S:\n            isopen = isopen.T\n        isopen = np.nan_to_num(isopen)\n        dow = np.asarray(pb.dow).astype(int) % 7\n        open_h = isopen[None, :, :T]\n        fin = np.isfinite(price)\n        price = np.where(fin, price, np.nanmedian(price[fin]) if fin.any() else 1.0)\n\n        w0 = max(0, T - 364)\n        sa = sales[:, :, w0:T]\n        pw = price[:, :, w0:T]\n        pr = promo[:, :, w0:T]\n        dw_w = dow[w0:T]\n        ok = (~np.isnan(sa)) & (np.broadcast_to(open_h[:, :, w0:T], sa.shape) > 0)\n        sa0 = np.where(ok, sa, 0.0)\n        cnt = ok.sum(-1)\n        pm = sa0.sum(-1) / np.maximum(cnt, 1)\n        cens = ok & (sa0 == 0) & (pm[..., None] > 3)\n        ok = ok & (~cens) & (pm[..., None] > 0)\n        sa0 = np.where(ok, sa, 0.0)\n        pm = sa0.sum(-1) / np.maximum(ok.sum(-1), 1)\n        norm = sa0 / np.maximum(pm, 1e-9)[..., None]\n\n        dowf = np.ones((S, 7))\n        for k in range(7):\n            mk = dw_w == k\n            num = (norm * ok)[:, :, mk].sum(axis=(0, 2))\n            den = ok[:, :, mk].sum(axis=(0, 2))\n            dowf[:, k] = np.where(den > 0, num / np.maximum(den, 1), 1.0)\n        dowf = dowf / dowf.mean(axis=1, keepdims=True)\n        dmap = np.broadcast_to(dowf[:, dw_w][None], sa.shape)\n        adj = norm / np.maximum(dmap, 1e-6)\n\n        m1 = ok & (pr > 0)\n        m0 = ok & (pr == 0)\n        u1 = (adj * m1).sum(axis=(1, 2)) / np.maximum(m1.sum(axis=(1, 2)), 1)\n        u0 = (adj * m0).sum(axis=(1, 2)) / np.maximum(m0.sum(axis=(1, 2)), 1)\n        upl = np.where((m1.sum(axis=(1, 2)) >= 10) & (u0 > 0), u1 / np.maximum(u0, 1e-9), 1.0)\n        upl = np.clip(upl, 0.5, 4.0)\n        uplb = upl[:, None, None]\n\n        pref = pw.mean(axis=-1)\n        pref = np.where(pref > 0, pref, 1.0)\n        x = np.log(np.maximum(pw, 1e-6) / pref[..., None])\n        y = np.log(np.maximum(adj / uplb, 1e-6))\n        mm = ok & (pr == 0) & (sa0 > 0)\n        nn = np.maximum(mm.sum(-1), 1)\n        mx = (x * mm).sum(-1) / nn\n        my = (y * mm).sum(-1) / nn\n        xc = (x - mx[..., None]) * mm\n        yc = (y - my[..., None]) * mm\n        sxy = (xc * (y - my[..., None])).sum()\n        sxx = (xc * (x - mx[..., None])).sum()\n        e = float(np.clip(sxy / sxx, -3.0, 0.0)) if sxx > 1e-6 else 0.0\n\n        pmult_h = (pw / pref[..., None]) ** e\n        adj_p = adj / np.maximum(pmult_h, 1e-6)\n\n        L = 56\n        ok_r = ok[:, :, -L:] & (pr[:, :, -L:] == 0)\n        lv_num = (adj_p[:, :, -L:] * ok_r).sum(-1)\n        lv_n = ok_r.sum(-1)\n        ok_l = ok & (pr == 0)\n        lv2_num = (adj_p * ok_l).sum(-1)\n        lv2_n = ok_l.sum(-1)\n        level = np.where(lv_n >= 3, lv_num / np.maximum(lv_n, 1),\n                         np.where(lv2_n > 0, lv2_num / np.maximum(lv2_n, 1), 0.0))\n        level = np.where(np.isfinite(level), level, 0.0)\n\n        dwf = dow[T:T + H]\n        pf = price[:, :, T:T + H]\n        prf = promo[:, :, T:T + H]\n        opf = isopen[None, :, T:T + H]\n        mult = (pf / pref[..., None]) ** e\n        upf = np.where(prf > 0, uplb, 1.0)\n        f = level[..., None] * dowf[:, dwf][None] * upf * mult * opf\n        f = np.nan_to_num(f, nan=0.0, posinf=0.0, neginf=0.0)\n        return np.clip(f, 0.0, None)\n\n    def forecast(self) -> np.ndarray:\n        return self.out\n"
+     },
+     "name": "run_dev",
+     "type": "tool_use"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_01JtYbKZi1EMEz6Lhf9WJbRa",
+     "content": "{\"score\": 0.0, \"valid\": true, \"run_dev_calls_remaining\": 1}"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "signature": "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",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "text": "Still 0 with no error, so the model is genuinely no better than the naive baseline, probably because of censoring bias I can't diagnose with one run left. For the last run I'll make the policy self-select: it backtests 16 configurations (censor filter on/off, level window, weekday profile on/off) on the last 28 days and uses the best one for the real forecast.",
+     "type": "text"
+    },
+    {
+     "id": "toolu_01MQ9vnfnRdB9cZtBnrV7FDm",
+     "caller": {
+      "type": "direct"
+     },
+     "input": {
+      "code": "import numpy as np\nfrom skillforge.envs.forecast.api import Problem\n\nH = 28\n\ndef _expand3(a, P, S, D):\n    a = np.asarray(a, dtype=float)\n    if a.ndim == 1:\n        return np.broadcast_to(a[None, None, :], (P, S, D)).copy()\n    if a.ndim == 2:\n        if a.shape[0] == P:\n            return np.broadcast_to(a[:, None, :], (P, S, D)).copy()\n        return np.broadcast_to(a[None, :, :], (P, S, D)).copy()\n    return a\n\ndef _fit(sales_all, price_all, promo_all, isopen, dow, cut, cfg):\n    cens_on, L, dow_on = cfg\n    P, S, _ = sales_all.shape\n    T = cut\n    sales = sales_all[:, :, :T]\n    price = price_all\n    promo = promo_all\n    w0 = max(0, T - 364)\n    sa = sales[:, :, w0:T]\n    pw = price[:, :, w0:T]\n    pr = promo[:, :, w0:T]\n    dw_w = dow[w0:T]\n    ok = (~np.isnan(sa)) & (np.broadcast_to(isopen[None, :, w0:T], sa.shape) > 0)\n    sa0 = np.where(ok, sa, 0.0)\n    pm = sa0.sum(-1) / np.maximum(ok.sum(-1), 1)\n    if cens_on:\n        cens = ok & (sa0 == 0) & (pm[..., None] > 3)\n        ok = ok & (~cens)\n    ok = ok & (pm[..., None] > 0)\n    sa0 = np.where(ok, sa, 0.0)\n    pm = sa0.sum(-1) / np.maximum(ok.sum(-1), 1)\n    norm = sa0 / np.maximum(pm, 1e-9)[..., None]\n\n    dowf = np.ones((S, 7))\n    if dow_on:\n        for k in range(7):\n            mk = dw_w == k\n            num = (norm * ok)[:, :, mk].sum(axis=(0, 2))\n            den = ok[:, :, mk].sum(axis=(0, 2))\n            dowf[:, k] = np.where(den > 0, num / np.maximum(den, 1), 1.0)\n        dowf = dowf / dowf.mean(axis=1, keepdims=True)\n    dmap = np.broadcast_to(dowf[:, dw_w][None], sa.shape)\n    adj = norm / np.maximum(dmap, 1e-6)\n\n    m1 = ok & (pr > 0)\n    m0 = ok & (pr == 0)\n    u1 = (adj * m1).sum(axis=(1, 2)) / np.maximum(m1.sum(axis=(1, 2)), 1)\n    u0 = (adj * m0).sum(axis=(1, 2)) / np.maximum(m0.sum(axis=(1, 2)), 1)\n    upl = np.where((m1.sum(axis=(1, 2)) >= 10) & (u0 > 0), u1 / np.maximum(u0, 1e-9), 1.0)\n    upl = np.clip(upl, 0.5, 4.0)\n    uplb = upl[:, None, None]\n\n    pref = pw.mean(axis=-1)\n    pref = np.where(pref > 0, pref, 1.0)\n    x = np.log(np.maximum(pw, 1e-6) / pref[..., None])\n    y = np.log(np.maximum(adj / uplb, 1e-6))\n    mm = ok & (pr == 0) & (sa0 > 0)\n    nn = np.maximum(mm.sum(-1), 1)\n    mx = (x * mm).sum(-1) / nn\n    my = (y * mm).sum(-1) / nn\n    xc = (x - mx[..., None]) * mm\n    yc = (y - my[..., None]) * mm\n    sxy = (xc * (y - my[..., None])).sum()\n    sxx = (xc * (x - mx[..., None])).sum()\n    e = float(np.clip(sxy / sxx, -3.0, 0.0)) if sxx > 1e-6 else 0.0\n\n    pmult_h = (pw / pref[..., None]) ** e\n    adj_p = adj / np.maximum(pmult_h, 1e-6)\n\n    ok_r = ok[:, :, -L:] & (pr[:, :, -L:] == 0)\n    lv_num = (adj_p[:, :, -L:] * ok_r).sum(-1)\n    lv_n = ok_r.sum(-1)\n    ok_l = ok & (pr == 0)\n    lv2_num = (adj_p * ok_l).sum(-1)\n    lv2_n = ok_l.sum(-1)\n    level = np.where(lv_n >= 3, lv_num / np.maximum(lv_n, 1),\n                     np.where(lv2_n > 0, lv2_num / np.maximum(lv2_n, 1), 0.0))\n    level = np.where(np.isfinite(level), level, 0.0)\n\n    dwf = dow[T:T + H]\n    pf = price[:, :, T:T + H]\n    prf = promo[:, :, T:T + H]\n    opf = isopen[None, :, T:T + H]\n    mult = (pf / pref[..., None]) ** e\n    upf = np.where(prf > 0, uplb, 1.0)\n    f = level[..., None] * dowf[:, dwf][None] * upf * mult * opf\n    f = np.nan_to_num(f, nan=0.0, posinf=0.0, neginf=0.0)\n    return np.clip(f, 0.0, None)\n\ndef _naive(sales, isopen, dow, cut):\n    P, S, _ = sales.shape\n    out = np.zeros((P, S, H))\n    win = sales[:, :, cut - 28:cut]\n    dw = dow[cut - 28:cut]\n    for h in range(H):\n        d = cut + h\n        m = dw == dow[d]\n        v = np.nanmean(win[:, :, m], axis=-1)\n        out[:, :, h] = np.nan_to_num(v) * isopen[None, :, d]\n    return out\n\nclass Policy:\n    def __init__(self, problem: Problem):\n        pb = problem\n        sales = np.asarray(pb.sales, dtype=float)\n        P, S, T = sales.shape\n        D = T + H\n        price = _expand3(pb.price, P, S, D)\n        promo = np.nan_to_num(_expand3(pb.promo, P, S, D))\n        isopen = np.asarray(pb.is_open, dtype=float)\n        if isopen.shape[0] != S:\n            isopen = isopen.T\n        isopen = np.nan_to_num(isopen)\n        dow = np.asarray(pb.dow).astype(int) % 7\n        fin = np.isfinite(price)\n        price = np.where(fin, price, np.nanmedian(price[fin]) if fin.any() else 1.0)\n\n        cut = T - H\n        a0 = np.nan_to_num(sales[:, :, cut:T])\n        nv = np.nan_to_num(sales[:, :, cut:T], nan=0.0)\n        den = max(a0.sum(), 1e-9)\n        nf = _naive(sales, isopen, dow, cut)\n        nw = np.abs(nf - a0).sum() / den\n        best = None\n        bw = None\n        for cens_on in (True, False):\n            for L in (14, 28, 56, 112):\n                for dow_on in (True, False):\n                    cfg = (cens_on, L, dow_on)\n                    try:\n                        f = _fit(sales, price, promo, isopen, dow, cut, cfg)\n                        w = np.abs(f - a0).sum() / den\n                    except Exception:\n                        continue\n                    if bw is None or w < bw:\n                        bw, best = w, cfg\n        if best is None:\n            best = (True, 28, True)\n        self.out = _fit(sales, price, promo, isopen, dow, T, best)\n        self.validation_wape = float(bw if bw is not None else nw)\n\n    def forecast(self) -> np.ndarray:\n        return self.out\n"
+     },
+     "name": "run_dev",
+     "type": "tool_use"
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "toolu_01MQ9vnfnRdB9cZtBnrV7FDm",
+     "content": "{\"score\": 0.0, \"valid\": true, \"run_dev_calls_remaining\": 0}"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "signature": "CAQS1wkKEAgUGAI4AUIIdGhpbmtpbmcSDDoCdQZchbVEu4EIhRoMmNXCuQFtea7zO9MUIjC7tuq2A8EVLdWdmfP0chOCtLWbHyE2IuRGDPOTXvMvwotdeeqHHtSTqigIvtbjeYIq9Ahi7VJ5BtPbKuLjP6HtbAO+7Umth1Gf/eBe+iH0AbNzfo78z3UEmPTzRwxfXPb7wf8RwVSTMRzAbPPioXlGIEwfV8KSYJStqvh0fJry4JSXcMqFLpX92PBBIwE27uSXY7v7LPH5BiHPfTiQcfe4Z8MoikDDT/d4yhqJXXf8pZxnjo58olJIIyLIHqU4lXdVZBkG2Wvr3yNtG8j0aJ4/1n5SyM0ml7R4whWxkXEDnHRn/86enenaZNMS5G0/0rTM4WjWHjMYaMG0yhRWNY+P62t/z9GSPJ3/q3BHtXT4U5Skq4/On8Skplnev4dqi/rD9lwkXp5Z87tINyyQH8/f6R1COw6mNmsPRn+ng2PkZrgUr8M9VFK+CSENYhrfpJv+b86fOO/yfTX4Xuw+zTbcONNGQmEX3MMS49TahY14sRG8ffKKPMd65fmkANGVPJ8+JHGeLh3L9B9Uivrk68/gO5PWxelV1AHqf9jz9DDYNb2LKThD1oK5M+J00SWgpZdSIgEUWobNWkahdH+MkfFCVt/EYsiNyZMX1q5ELNSVI53eeHUJr/uZ3uq2yCzo250trN+RqdILjib3opgI4gxbAGrpYXmLkn/Kcb+cjABN30ucqIr4gTrrGGTNGMivXS2t2NGYxJYldQnR9TZk1Kzr3P46phVcl1G6zWyREhpa27VPzpHEa9LoonMNGanhHeRYZO4MM4yd08FLmsMSv3BrxjUNq4sUeHNMLRp2oQi8ZSyP4zWjfYumWsch01YupmmukgaxvI1CBoIktuw+zKc277hIbnZZcCtSzdsggo6p7tmd0BOroQoKEUZbRwvOL5gdCpc+IuXM/V5bDdFlC4t5pwAXQKr5wp+SGboT0/f8uddbseeOYGBe0ua3yGLmmDMVlyzOmF/MUbFWT6mzp7NJ+IiVSlN37+o+1ZNonOOAc12M8MqtXYKHXXK16YG5UIlZKbkzsf5vE+XSJ/c6y7gohh0LIPat1Z6jgmZkZLz1ToxYEFePY+NJeZaWE1qKGCkPNsA5qsygkIp127aYmKQM6nV6UNVTVxYwwJgvVCkRwA7INoQ3d4gEGoaXtPLmkSSg66csQ9A97X+PC3a5Q6QpvKaSSpJGGt+yAH9GAezY8Tn6ZRwnWmAK0Xpp8309ZobxzqHb+w1RymzqgCiTEWjG95tIHCek/5FXEmiwkl48NROH1ZOlOA53jo4+Z/CLPsJ5HJXzjOXQg83+sOo2pgX5sqa3UjBbuNgbNAvwW/V22zDclJNL4/Nyexnk1bNQLMp4OcGCadmlM17HKJ+bChbTKufAOP+CAvwtdMDRqnr3HhmRf5+v6MUT/TZ+8L2qal1ehabPfgmOngnynfpG3F9BFH7OaKNtferdbfrlu/jiE+i8J9se0hWR5M+5S/OokNt5sQEa+S4T5vi9xmCZoZNi7V4TLsh9xhkmAvGmpO9O1gWAlvxpfL3McBa+TBaeFW9CPKNs4iJvCGub2r57aTpjykQ0Bj5HDNnoA6a154VOLSa7CeSKbHkYAQ==",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "text": "I have no dev runs left, and the last version still scored 0 with no errors. I'm submitting it as-is: it is the most robust of the three, since it picks its configuration by backtest on the last 28 days rather than fixing one. I can't verify whether it beats the baseline on held-out data.",
+     "type": "text"
+    },
+    {
+     "id": "toolu_01XT5D4NQYWAMbwvs2KkBo2h",
+     "caller": {
+      "type": "direct"
+     },
+     "input": {
+      "code": "import numpy as np\nfrom skillforge.envs.forecast.api import Problem\n\nH = 28\n\ndef _expand3(a, P, S, D):\n    a = np.asarray(a, dtype=float)\n    if a.ndim == 1:\n        return np.broadcast_to(a[None, None, :], (P, S, D)).copy()\n    if a.ndim == 2:\n        if a.shape[0] == P:\n            return np.broadcast_to(a[:, None, :], (P, S, D)).copy()\n        return np.broadcast_to(a[None, :, :], (P, S, D)).copy()\n    return a\n\ndef _fit(sales_all, price_all, promo_all, isopen, dow, cut, cfg):\n    cens_on, L, dow_on = cfg\n    P, S, _ = sales_all.shape\n    T = cut\n    sales = sales_all[:, :, :T]\n    price = price_all\n    promo = promo_all\n    w0 = max(0, T - 364)\n    sa = sales[:, :, w0:T]\n    pw = price[:, :, w0:T]\n    pr = promo[:, :, w0:T]\n    dw_w = dow[w0:T]\n    ok = (~np.isnan(sa)) & (np.broadcast_to(isopen[None, :, w0:T], sa.shape) > 0)\n    sa0 = np.where(ok, sa, 0.0)\n    pm = sa0.sum(-1) / np.maximum(ok.sum(-1), 1)\n    if cens_on:\n        cens = ok & (sa0 == 0) & (pm[..., None] > 3)\n        ok = ok & (~cens)\n    ok = ok & (pm[..., None] > 0)\n    sa0 = np.where(ok, sa, 0.0)\n    pm = sa0.sum(-1) / np.maximum(ok.sum(-1), 1)\n    norm = sa0 / np.maximum(pm, 1e-9)[..., None]\n\n    dowf = np.ones((S, 7))\n    if dow_on:\n        for k in range(7):\n            mk = dw_w == k\n            num = (norm * ok)[:, :, mk].sum(axis=(0, 2))\n            den = ok[:, :, mk].sum(axis=(0, 2))\n            dowf[:, k] = np.where(den > 0, num / np.maximum(den, 1), 1.0)\n        dowf = dowf / dowf.mean(axis=1, keepdims=True)\n    dmap = np.broadcast_to(dowf[:, dw_w][None], sa.shape)\n    adj = norm / np.maximum(dmap, 1e-6)\n\n    m1 = ok & (pr > 0)\n    m0 = ok & (pr == 0)\n    u1 = (adj * m1).sum(axis=(1, 2)) / np.maximum(m1.sum(axis=(1, 2)), 1)\n    u0 = (adj * m0).sum(axis=(1, 2)) / np.maximum(m0.sum(axis=(1, 2)), 1)\n    upl = np.where((m1.sum(axis=(1, 2)) >= 10) & (u0 > 0), u1 / np.maximum(u0, 1e-9), 1.0)\n    upl = np.clip(upl, 0.5, 4.0)\n    uplb = upl[:, None, None]\n\n    pref = pw.mean(axis=-1)\n    pref = np.where(pref > 0, pref, 1.0)\n    x = np.log(np.maximum(pw, 1e-6) / pref[..., None])\n    y = np.log(np.maximum(adj / uplb, 1e-6))\n    mm = ok & (pr == 0) & (sa0 > 0)\n    nn = np.maximum(mm.sum(-1), 1)\n    mx = (x * mm).sum(-1) / nn\n    my = (y * mm).sum(-1) / nn\n    xc = (x - mx[..., None]) * mm\n    sxy = (xc * (y - my[..., None])).sum()\n    sxx = (xc * (x - mx[..., None])).sum()\n    e = float(np.clip(sxy / sxx, -3.0, 0.0)) if sxx > 1e-6 else 0.0\n\n    pmult_h = (pw / pref[..., None]) ** e\n    adj_p = adj / np.maximum(pmult_h, 1e-6)\n\n    ok_r = ok[:, :, -L:] & (pr[:, :, -L:] == 0)\n    lv_num = (adj_p[:, :, -L:] * ok_r).sum(-1)\n    lv_n = ok_r.sum(-1)\n    ok_l = ok & (pr == 0)\n    lv2_num = (adj_p * ok_l).sum(-1)\n    lv2_n = ok_l.sum(-1)\n    level = np.where(lv_n >= 3, lv_num / np.maximum(lv_n, 1),\n                     np.where(lv2_n > 0, lv2_num / np.maximum(lv2_n, 1), 0.0))\n    level = np.where(np.isfinite(level), level, 0.0)\n\n    dwf = dow[T:T + H]\n    pf = price[:, :, T:T + H]\n    prf = promo[:, :, T:T + H]\n    opf = isopen[None, :, T:T + H]\n    mult = (pf / pref[..., None]) ** e\n    upf = np.where(prf > 0, uplb, 1.0)\n    f = level[..., None] * dowf[:, dwf][None] * upf * mult * opf\n    f = np.nan_to_num(f, nan=0.0, posinf=0.0, neginf=0.0)\n    return np.clip(f, 0.0, None)\n\ndef _naive(sales, isopen, dow, cut):\n    P, S, _ = sales.shape\n    out = np.zeros((P, S, H))\n    win = sales[:, :, cut - 28:cut]\n    dw = dow[cut - 28:cut]\n    for h in range(H):\n        d = cut + h\n        m = dw == dow[d]\n        v = np.nanmean(win[:, :, m], axis=-1)\n        out[:, :, h] = np.nan_to_num(v) * isopen[None, :, d]\n    return out\n\nclass Policy:\n    def __init__(self, problem: Problem):\n        pb = problem\n        sales = np.asarray(pb.sales, dtype=float)\n        P, S, T = sales.shape\n        D = T + H\n        price = _expand3(pb.price, P, S, D)\n        promo = np.nan_to_num(_expand3(pb.promo, P, S, D))\n        isopen = np.asarray(pb.is_open, dtype=float)\n        if isopen.shape[0] != S:\n            isopen = isopen.T\n        isopen = np.nan_to_num(isopen)\n        dow = np.asarray(pb.dow).astype(int) % 7\n        fin = np.isfinite(price)\n        price = np.where(fin, price, np.nanmedian(price[fin]) if fin.any() else 1.0)\n\n        cut = T - H\n        a0 = np.nan_to_num(sales[:, :, cut:T])\n        den = max(a0.sum(), 1e-9)\n        nf = _naive(sales, isopen, dow, cut)\n        nw = np.abs(nf - a0).sum() / den\n        best = None\n        bw = None\n        for cens_on in (True, False):\n            for L in (14, 28, 56, 112):\n                for dow_on in (True, False):\n                    cfg = (cens_on, L, dow_on)\n                    try:\n                        f = _fit(sales, price, promo, isopen, dow, cut, cfg)\n                        w = np.abs(f - a0).sum() / den\n                    except Exception:\n                        continue\n                    if bw is None or w < bw:\n                        bw, best = w, cfg\n        if best is None:\n            best = (True, 28, True)\n        self.out = _fit(sales, price, promo, isopen, dow, T, best)\n        self.validation_wape = float(bw if bw is not None else nw)\n\n    def forecast(self) -> np.ndarray:\n        return self.out\n"
+     },
+     "name": "submit",
+     "type": "tool_use"
+    }
+   ]
+  }
+ ],
+ "eval": {
+  "score": 0.0,
+  "valid": true,
+  "error": null,
+  "error_kind": null,
+  "metrics": {
+   "wape": 0.9199293129238016,
+   "wape_ref": 0.4314795708395744,
+   "wape_naive": 0.6989086640103503,
+   "future_scores": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "slices": {
+    "all": {
+     "wape": 0.9199,
+     "bias": -0.9102,
+     "wape_ref": 0.4315,
+     "demand_share": 1.0
+    },
+    "often_out_of_stock_products": {
+     "wape": 0.9281,
+     "bias": -0.9241,
+     "wape_ref": 0.4013,
+     "demand_share": 0.4312
+    },
+    "rarely_out_of_stock_products": {
+     "wape": 0.9138,
+     "bias": -0.8997,
+     "wape_ref": 0.4543,
+     "demand_share": 0.5688
+    },
+    "new_products": {
+     "wape": 0.9488,
+     "bias": -0.9468,
+     "wape_ref": 0.4777,
+     "demand_share": 0.2326
+    },
+    "promo_days": {
+     "wape": 0.9,
+     "bias": -0.8903,
+     "wape_ref": 0.3942,
+     "demand_share": 0.2208
+    },
+    "days_after_promo": {
+     "wape": 0.921,
+     "bias": -0.9086,
+     "wape_ref": 0.4511,
+     "demand_share": 0.0869
+    },
+    "price_increased_products": {
+     "wape": 0.9026,
+     "bias": -0.8808,
+     "wape_ref": 0.5024,
+     "demand_share": 0.2807
+    },
+    "closed_store_days": {
+     "mean_forecast_per_cell": 0.0,
+     "demand": 0.0
+    }
+   },
+   "declared_wape": 0.9385017779751447,
+   "declared_gap": -0.018572465051343023,
+   "elapsed_s": 0.871,
+   "peak_rss_mb": 63.3
+  }
+ },
+ "row": {
+  "arm": "A",
+  "label": "A",
+  "snapshot": null,
+  "model": "claude-haiku-5-5",
+  "instance_id": "fc-test-01",
+  "split": "test",
+  "repeat": 0,
+  "context_tokens": null,
+  "infra_error": false,
+  "score": 0.0,
+  "valid": true,
+  "error_kind": null,
+  "final_source": "submit",
+  "turns": 4,
+  "dev_calls": 3,
+  "dev_scores": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "refused": false,
+  "nudged": false,
+  "cost_usd": 0.011772485,
+  "input_tokens": 10,
+  "output_tokens": 18615,
+  "cache_creation_input_tokens": 17831,
+  "cache_read_input_tokens": 23511
+ }
+}

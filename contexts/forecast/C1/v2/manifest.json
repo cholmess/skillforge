@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "parent": 1,
+  "token_count": 7397,
+  "change_log": "This package has not been run. The regression cause is inferred from the two 0.00 scores, not from traces.\n\n**Why the previous v2 regressed (inferred).** It told the student to put the complete model into run 1, promoted a different fitting method (index + `bincount` + Adam) over the Newton fit that had worked, and dropped the \"build incrementally\" rule. Students who had scored 0.76 and 0.83 then submitted code that scored 0.00, which points to a crash, a fallback, or unrun code.\n\n**What I changed in this version.**\n- **Restored v1 text.** Mental model, Key concepts and Decision principles are back to the v1 wording that produced 0.76\u20131.00 (the Newton/IRLS framing, incremental build, most of the robustness rules). The \"Cheap way to fit many effects\" section is removed.\n- **Process safety is now the top rule.** It appears in the Mental model, principle 10, Common mistakes, Self-check item 8 and Tip 1: never submit code that run_dev has not executed, and submit the best-scoring run version verbatim. The only exception is when no run ever executed the main model.\n- **Improvements are small additions to working code.** Tip 2 lists them one per run, with revert on any drop: per-category season and weekday columns, then per-product trend and launch-age, then imputing zero-sales censored days.\n- **Kept from the first v2.**\n  - `fallback_reason` recording (3-line code block in principle 8).\n  - The T versus T+H naming tip.\n  - The \u227210 s runtime target.\n  - The validator's fallback and flat-forecast checks. The crash and fallback messages now also say not to submit that version.\n- **Snippets** are the same as v1.\n\nNo complete policy anywhere in the package. Code volume is about 105 non-blank lines.",
+  "carried_forward": false,
+  "practice_round": "/mnt/c/Users/heman/AIB Hackathon/skillforge/runs/practice/20261130T232230Z-caa28c/round1",
+  "validation": {
+    "ok": true,
+    "problems": [],
+    "token_count": 7397,
+    "code_lines": 107,
+    "validators_checked_on": [
+      "fc-practice-00",
+      "fc-practice-01",
+      "fc-practice-02"
+    ],
+    "note": null
+  },
+  "gate": {
+    "run": "/mnt/c/Users/heman/AIB Hackathon/skillforge/runs/practice/20261130T232230Z-caa28c/round1_gate2",
+    "baseline": {
+      "fc-practice-02": 0.8281414948526591,
+      "fc-practice-01": 0.7585927884239242,
+      "fc-practice-00": 1.0
+    },
+    "candidate": {
+      "fc-practice-01": 0.9353350660621806,
+      "fc-practice-02": 1.0,
+      "fc-practice-00": 0.8625110171886042
+    }
+  }
+}

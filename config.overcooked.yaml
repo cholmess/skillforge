@@ -63,7 +63,7 @@ experiment:
       correct_threshold: null
 
 runtime:
-  max_usd: 50.0   # Overcooked cap (team budget: 100 USD in API credits)
+  max_usd: 60.0   # Overcooked cap (team budget: 100 USD in API credits); raised from 50 on 2026-11-30 during the run
   concurrency: 8
   eval_concurrency: 4
   max_retries: 6

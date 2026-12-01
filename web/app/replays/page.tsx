@@ -2,17 +2,20 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { DryRunBanner, EnvTabs, Loading, armColor, armName } from "@/components/common";
+import { DedupeReplay, type DdSample } from "@/components/DedupeReplay";
 import { JobshopGantt, type JsTrajectory } from "@/components/JobshopGantt";
 import { OvercookedCanvas, type OcTrajectory } from "@/components/OvercookedReplay";
 import type { EnvName, EnvResult } from "@/lib/types";
+import { ENV_TITLES } from "@/lib/types";
 import { envNames, useResults } from "@/lib/useResults";
 
 export default function Replays() {
   const { data, error } = useResults();
   const [env, setEnv] = useState<EnvName | null>(null);
   if (!data) return <Loading error={error} />;
-  const envs = envNames(data).filter((e) => data.envs[e]!.replays.length);
+  const envs = envNames(data);
   const current = env ?? envs[0];
+  const r = envs.length ? data.envs[current]! : null;
   return (
     <>
       <h1>Replays</h1>
@@ -21,14 +24,46 @@ export default function Replays() {
         Haiku cold (A). Each replay is the scored run, re-simulated from the policy&apos;s recorded actions.
       </p>
       <DryRunBanner data={data} />
-      {envs.length === 0 ? (
-        <div className="banner">No replays yet.</div>
+      {r && <EnvTabs envs={envs} value={current} onChange={setEnv} />}
+      {!r ? (
+        <div className="banner">No test results yet.</div>
+      ) : current === "dedupe" ? (
+        <DedupeView />
+      ) : current !== "overcooked" && current !== "jobshop" ? (
+        <div className="card muted">There is no replay view for {ENV_TITLES[current]} yet.</div>
+      ) : r.replays.length === 0 ? (
+        <div className="card muted">No replays were recorded for {ENV_TITLES[current]}.</div>
       ) : (
-        <>
-          <EnvTabs envs={envs} value={current} onChange={setEnv} />
-          <EnvReplays key={current} r={data.envs[current]!} />
-        </>
+        <EnvReplays key={current} r={r} />
       )}
+    </>
+  );
+}
+
+/** Dedupe writes no per-arm replay files; the page shows a sample built by web/scripts/dedupe_replay.py. */
+function DedupeView() {
+  const [sample, setSample] = useState<DdSample | null>(null);
+  const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    fetch("/replays/dedupe/sample.json")
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then(setSample)
+      .catch(() => setMissing(true));
+  }, []);
+  if (missing)
+    return (
+      <div className="card muted">
+        No dedup sample yet. Build it with <code>uv run python web/scripts/dedupe_replay.py</code>.
+      </div>
+    );
+  if (!sample) return <p className="muted">Loading replay…</p>;
+  return (
+    <>
+      <p className="muted small">
+        Five customers from practice instance {sample.instance_id}, decided by the {sample.policy}. Each card is one
+        group the policy formed, or one pair it flagged. This is not one of the test arms.
+      </p>
+      <DedupeReplay sample={sample} />
     </>
   );
 }

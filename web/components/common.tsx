@@ -2,6 +2,7 @@
 
 import type { EnvName, Results } from "@/lib/types";
 import { ENV_TITLES } from "@/lib/types";
+import { anyDryRun } from "@/lib/useResults";
 
 export const ARM_COLORS: Record<string, string> = {
   A: "var(--arm-a)",
@@ -39,13 +40,14 @@ export function Loading({ error }: { error: string | null }) {
 }
 
 export function DryRunBanner({ data }: { data: Results }) {
-  if (!data.dry_run) return null;
+  if (!anyDryRun(data)) return null;
   return (
-    <div className="banner">
-      <strong>Dry run.</strong> These numbers come from a mock model that submits the same hand-written
-      policy in every arm. They test the pipeline, not the hypothesis. No real experiment has been run yet.
+    <div className="banner" role="status">
+      <strong>Dry run: mock model, not real results.</strong> The mock model submits the same hand-written
+      policy in every arm. These numbers test the pipeline, not the hypothesis.
     </div>
   );
+
 }
 
 export function EnvTabs({ envs, value, onChange }: { envs: EnvName[]; value: EnvName; onChange: (e: EnvName) => void }) {
