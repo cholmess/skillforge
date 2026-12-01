@@ -1,0 +1,16 @@
+{
+ "env": "forecast",
+ "dry_run": false,
+ "packed_at": "2026-12-01T16:50:50.012949+00:00",
+ "config_file": "config.forecast.yaml",
+ "git_head": "b15717997ed185f4eaaf7a79ef874a5feb26542c",
+ "test_run_id": "20261201T000616Z-f26a86",
+ "forge_run_id": "20261130T232230Z-caa28c",
+ "experiment_hash": "389439a5ecfe0ff6e0877389aefed1084ac57ee467475bdaf4e5d58d9b3141ff",
+ "n_results": 50,
+ "n_jobs": 50,
+ "ledger_calls": {
+  "20261201T000616Z-f26a86": 134,
+  "20261130T232230Z-caa28c": 95
+ }
+}
