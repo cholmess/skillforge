@@ -1,12 +1,12 @@
-# SkillForge job-shop (Person 2). Exact copy of config.pilot.yaml except the jobshop block and
-# runtime.max_usd. Reasons for every job-shop choice: reports/jobshop-plan.md.
+# SkillForge job-shop (Person 2). Shared settings follow config.overcooked.yaml, plus the 7 extra
+# imports; they are NOT those of config.pilot.yaml on main. Status: reports/jobshop.md. Reasons for every job-shop choice: reports/jobshop-plan.md.
 #
 #   SKILLFORGE_CONFIG=config.jobshop.yaml uv run python prereg/freeze.py --env jobshop
 #   SKILLFORGE_CONFIG=config.jobshop.yaml uv run python -m skillforge.forge.run_forge --env jobshop
 #   SKILLFORGE_CONFIG=config.jobshop.yaml uv run python -m skillforge.harness.run_test --env jobshop
 
 experiment:
-  teacher_model: claude-fable-5-2  # teacher, mentor and arm D (Fable cold); team decision, matches config.overcooked.yaml
+  teacher_model: claude-fable-5-2  # teacher, mentor and arm D (Fable cold); matches config.overcooked.yaml
   student_model: claude-haiku-5-5
 
   effort:

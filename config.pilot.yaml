@@ -8,7 +8,7 @@
 # and runtime.max_usd change; the shared experiment section must stay identical across them.
 
 experiment:
-  teacher_model: claude-fable-5-2  # teacher, mentor and arm D (Fable cold); team decision, matches config.overcooked.yaml
+  teacher_model: claude-opus-5-5   # teacher, mentor and arm D (Opus cold)
   student_model: claude-haiku-5-5
 
   effort:
@@ -19,11 +19,11 @@ experiment:
 
   refusal_fallbacks: false
   max_tokens: 32000
-  max_tool_calls: 4
-  repeats: 3
-  arms: [A, C0, C1, U, D]    # B_docs is not run; U = Haiku + an UpSkill-built skill (scripts/upskill_kit.py)
-  mentor_rounds: 4           # v1 -> v5
-  skill_snapshots: [1, 3, 5]
+  max_tool_calls: 3          # cost: one fewer run_dev turn per solve
+  repeats: 1
+  arms: [A, C0, C1, D]       # B_docs is not part of the pilot
+  mentor_rounds: 2           # v1 -> v3
+  skill_snapshots: [1, 3]
 
   practice_seed_base: 1000
 
@@ -52,6 +52,7 @@ experiment:
     # Cost: the teacher solves only these practice instances before writing v1 (without an
     # entry it would solve all of them). Must include validation_instances.
     teacher_instances:
+      overcooked: [0, 1, 2, 3, 4]
       jobshop: [0, 1, 2, 3, 4, 5]
       forecast: [0, 1, 2, 3]
       invoices: [0, 1, 2, 3, 4, 5]

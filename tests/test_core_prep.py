@@ -29,9 +29,9 @@ def test_configs_cover_every_registered_env(name):
 
 def test_pilot_cost_settings():
     c = load_config(REPO_ROOT / "config.pilot.yaml")
+    assert c.experiment.max_tool_calls == 3
     assert c.runtime.max_usd == 10.0
-    # the teacher is bounded on every env except Overcooked, which solves all practice instances
-    assert set(c.experiment.forge.teacher_instances) == set(ENV_NAMES) - {"overcooked"}
+    assert set(c.experiment.forge.teacher_instances) == set(ENV_NAMES)
 
 
 def test_teacher_instances_must_cover_validation_instances():

@@ -1,0 +1,28 @@
+{
+ "split": "practice",
+ "repeats": 1,
+ "instances": [
+  "js-practice-00",
+  "js-practice-01",
+  "js-practice-02",
+  "js-practice-03",
+  "js-practice-04",
+  "js-practice-05"
+ ],
+ "run_id": "20261130T202339Z-fc3008",
+ "env": "jobshop",
+ "phase": "practice",
+ "dry_run": false,
+ "git_head": null,
+ "n_jobs": 6,
+ "arms": {
+  "teacher": {
+   "model": "claude-fable-5-2",
+   "effort": "high",
+   "snapshot": null,
+   "context_tokens": null,
+   "context_source": null,
+   "context_sha256": null
+  }
+ }
+}

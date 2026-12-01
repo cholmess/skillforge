@@ -370,8 +370,8 @@ def test_pilot_config_loads_from_env_var(monkeypatch):
     monkeypatch.setenv("SKILLFORGE_CONFIG", "config.pilot.yaml")
     c = load_config()
     ex = c.experiment
-    assert ex.teacher_model == "claude-fable-5-2" and ex.arms == ["A", "C0", "C1", "U", "D"]
-    assert ex.mentor_rounds == 4 and ex.skill_snapshots == [1, 3, 5] and ex.repeats == 3
+    assert ex.teacher_model == "claude-opus-5-5" and ex.arms == ["A", "C0", "C1", "D"]
+    assert ex.mentor_rounds == 2 and ex.skill_snapshots == [1, 3] and ex.repeats == 1
     assert ex.envs.overcooked.correct_threshold == 3.5 and c.runtime.max_usd == 10.0
     for m in (ex.teacher_model, ex.student_model):  # real runs refuse to start with null prices
         rates = c.pricing[m].model_dump()

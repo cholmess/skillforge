@@ -1,16 +1,23 @@
 # Job-shop plan (Person 2)
 
-What job-shop runs, why each setting was chosen and where the run stands. The shared design for
-all cases is in `reports/shared-design.md`. This file covers only what job-shop chooses for itself.
+> **Status: stopped, no test results. See `reports/jobshop.md`.** This is the plan as it stood
+> before the forge. Three corrections:
+> - The config was identical in its shared section to a *proposed* pilot (`core/followup`) that was
+>   never merged. It is not identical to `config.pilot.yaml` on `main`.
+> - The cost table rests on assumed token sizes in `docs/pilot-report.md`, not on measured costs.
+>   The 3 finished Fable teacher solves averaged 1.50 USD.
+> - Whether 15 results per arm would give conclusive intervals was not tested; the bootstrap
+>   resamples the 5 instances.
+
+What job-shop was set up to run and why each setting was chosen.
 
 ## Settings and why
 
-`config.jobshop.yaml` is `config.pilot.yaml` with only these changes (the identity check reports
-IDENTICAL):
+`config.jobshop.yaml` is the proposed pilot (Overcooked's settings) with only these changes:
 
 | Setting | Value | Why |
 |---|---|---|
-| `envs.jobshop.n_test` | 5 | 5 hidden instances × 3 repeats = 15 paired results per arm, enough for bootstrap CIs that can exclude zero. Arm D (Fable, cold) costs about $2 per instance and repeat, so `n_test` 10 would cost about $90 and leave no room for UpSkill inside 100 USD. |
+| `envs.jobshop.n_test` | 5 | 5 hidden instances × 3 repeats = 15 results per arm. Arm D (Fable, cold) costs about $2 per instance and repeat, so `n_test` 10 would cost about $90 and leave no room for UpSkill inside 100 USD. |
 | `envs.jobshop.correct_threshold` | 0.5 | Closes at least half the EDD-to-hindsight gap. EDD never clears it. ATCS, a textbook rule, clears it on half the instances. Details in `reports/jobshop-calibration.md`. |
 | `forge.teacher_instances.jobshop` | `[0..5]` (unchanged from the pilot) | The teacher learns on the same 6 practice instances the mentor rounds use. It includes the validation instances `[0, 1, 2]`, as required. |
 | `runtime.max_usd` | 80 | 100 USD per person, minus about $20 for UpSkill. Arm U's skill is built outside the harness, so its spend is billed to the same credits but not counted in `runs/calls.jsonl`. |
@@ -34,7 +41,7 @@ That's the central forge estimate plus a margin, and leaves the test run within 
 
 ## Order of work
 
-1. ~~Core PR (#6) merged.~~ Shared-design follow-up PR merged (`reports/shared-design.md`).
+1. Core PR (#6) merged. (The shared-design follow-up was never merged.)
 2. `uv run pytest tests/test_jobshop.py` green, plus the full dry run (done on the core branch).
 3. Arm U: `uv run python scripts/upskill_kit.py make --env jobshop`, build the skill with UpSkill
    on practice instances only, then `audit` and `import`. This must happen **before** freezing.
