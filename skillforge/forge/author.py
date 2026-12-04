@@ -74,15 +74,28 @@ class AuthorResult:
     change_log: str | None
     attempts: list[Attempt]
     refused: bool = False
+    new_tips: list[str] | None = None
 
 
 ValidateFn = Callable[[dict[str, str], int], Awaitable[tuple[bool, str | None, dict[str, Any]]]]
 
 _CHANGE_LOG = re.compile(r"<change_log>(.*?)</change_log>", re.S)
+_NEW_TIPS = re.compile(r"<new_tips>(.*?)</new_tips>", re.S)
+
+
+def parse_new_tips(text: str) -> list[str] | None:
+    """Lines of the <new_tips> block (one tip per line, leading '-' or '*' stripped); None if absent."""
+    m = _NEW_TIPS.search(text)
+    if m is None:
+        return None
+    return [ln.strip().lstrip("-*").strip() for ln in m.group(1).splitlines() if ln.strip().lstrip("-*").strip()]
 
 
 async def author(client: LLMClient, ctx: CallContext, *, model: str, effort: str, system: str,
-                 first_user: str, validate_fn: ValidateFn, max_attempts: int) -> AuthorResult:
+                 first_user: str, validate_fn: ValidateFn, max_attempts: int,
+                 max_new_tips: int | None = None, require_new_tips: bool = False) -> AuthorResult:
+    """`require_new_tips` (mentor): the answer must hold a <new_tips> block with at most
+    `max_new_tips` lines, checked before validation so a rejected answer costs no practice runs."""
     messages: list[dict[str, Any]] = [{"role": "user", "content": first_user}]
     attempts: list[Attempt] = []
     for n in range(1, max_attempts + 1):
@@ -99,18 +112,28 @@ async def author(client: LLMClient, ctx: CallContext, *, model: str, effort: str
         text = "".join(b.text for b in msg.content if b.type == "text")
         cl = _CHANGE_LOG.search(text)
         change_log = cl.group(1).strip() if cl else None
+        new_tips = parse_new_tips(text)
         try:
             if msg.stop_reason == "max_tokens":
                 raise SkillFormatError("your answer was cut off at the output limit; write a more compact package")
             files = parse_files(text)
+            if require_new_tips and new_tips is None:
+                raise SkillFormatError("no <new_tips> block; list each new or changed tip on its own line "
+                                       "(write <new_tips></new_tips> if you changed none)")
+            if require_new_tips and max_new_tips is not None and len(new_tips or []) > max_new_tips:
+                raise SkillFormatError(f"<new_tips> lists {len(new_tips or [])} new or changed tips; the limit "
+                                       f"is {max_new_tips} per version, so their effect can be measured. Keep "
+                                       "the ones the traces support best")
         except SkillFormatError as e:
             fb = f"Your answer could not be used: {e}. Write the complete package again."
             attempts.append(Attempt(n, False, fb))
             messages.append({"role": "user", "content": fb})
             continue
         ok, fb, info = await validate_fn(files, n)
+        if new_tips is not None:
+            info = {**info, "new_tips": new_tips}
         attempts.append(Attempt(n, ok, fb, info))
         if ok:
-            return AuthorResult(files, change_log, attempts)
+            return AuthorResult(files, change_log, attempts, new_tips=new_tips)
         messages.append({"role": "user", "content": (fb or "Rejected.") + "\n\nWrite the complete package again."})
     return AuthorResult(None, None, attempts)

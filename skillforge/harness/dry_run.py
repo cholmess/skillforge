@@ -64,7 +64,7 @@ def _package_text(policy_code: str) -> str:
         "snippets/distance.py": DRY_SNIPPET,
     }
     body = "\n".join(f'<file path="{p}">\n{t}\n</file>' for p, t in files.items())
-    return body + "\n<change_log>dry run: no change</change_log>"
+    return body + "\n<change_log>dry run: no change</change_log>\n<new_tips></new_tips>"
 
 
 def mock_transport(policy_code: str) -> MockTransport:

@@ -40,6 +40,15 @@ experiment:
       overcooked: [0, 1, 2, 3]
     validation_instances:
       overcooked: [0, 1, 2]
+    # Mentor rounds (see skillforge/forge/mentor.py): each round and gate compares means over
+    # several solves. Held-out maps are scored by the gate but never shown to the mentor.
+    round_repeats: 3
+    holdout_instances:
+      overcooked: [4, 5, 6]     # cramped_room, asymmetric_advantages, coordination_ring
+    max_regression_frac: 0.10
+    require_improvement: true
+    improvement_confidence: 0.90
+    max_new_tips: 3
     snippet_max_lines: 25
     package_max_code_lines: 120
     max_attempts: 3

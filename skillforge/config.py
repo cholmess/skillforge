@@ -98,6 +98,26 @@ class ForgeConfig(_Strict):
     snippet_max_lines: int = 25            # non-blank lines per snippets/*.py
     package_max_code_lines: int = 120      # non-blank code lines in the whole package (snippets, validators, SKILL.md code)
 
+    # ---- mentor rounds (forge/mentor.py). Haiku's score on one map varies a lot between solves,
+    # so a round and its gate compare means over several solves, never single draws.
+    round_repeats: int = 3                 # solves per arm x round instance in each mentor round
+    gate_repeats: int | None = None        # candidate solves per instance in the gate (None = round_repeats)
+    # per env: practice indices the gate scores but whose traces the mentor never sees (generalization
+    # check). Must not overlap round_instances. Missing/empty = no held-out maps.
+    holdout_instances: dict[str, list[int]] = Field(default_factory=dict)
+    # Per instance, the candidate's mean must stay >= baseline mean * (1 - max_regression_frac).
+    # Relative to v_k's own mean, so "doing nothing" can't pass on maps where it clears correct_threshold.
+    max_regression_frac: float = 0.10
+    # The candidate must also improve: mean over gate instances of (candidate - baseline) > min_improvement,
+    # with bootstrap probability >= improvement_confidence. False = old "no regression only" gate.
+    require_improvement: bool = True
+    min_improvement: float = 0.0           # score units of the env
+    improvement_confidence: float = 0.90
+    bootstrap_resamples: int = 2000
+    # The mentor lists its new or changed tips in <new_tips>; more than this is rejected, so each
+    # accepted version tests a few tips and the history can attribute their effect. None = no cap.
+    max_new_tips: int | None = 3
+
     @model_validator(mode="after")
     def _validation_within_teacher(self) -> "ForgeConfig":
         for env, idx in self.teacher_instances.items():
@@ -105,6 +125,17 @@ class ForgeConfig(_Strict):
             if missing:
                 raise ValueError(f"forge.validation_instances[{env!r}] has {sorted(missing)} outside "
                                  f"forge.teacher_instances[{env!r}]; the teacher must solve them")
+        for env, idx in self.holdout_instances.items():
+            overlap = set(idx) & set(self.round_instances.get(env, []))
+            if overlap:
+                raise ValueError(f"forge.holdout_instances[{env!r}] overlaps round_instances at {sorted(overlap)}; "
+                                 "the mentor would see held-out maps")
+        if self.round_repeats < 1 or (self.gate_repeats is not None and self.gate_repeats < 1):
+            raise ValueError("forge.round_repeats and forge.gate_repeats must be >= 1")
+        if not 0.0 <= self.max_regression_frac < 1.0:
+            raise ValueError("forge.max_regression_frac must be in [0, 1)")
+        if not 0.0 < self.improvement_confidence < 1.0:
+            raise ValueError("forge.improvement_confidence must be in (0, 1)")
         return self
 
 
@@ -133,7 +164,7 @@ class ExperimentConfig(_Strict):
         d = self.model_dump(mode="json")
         if env is not None:
             d["envs"] = {env: d["envs"][env]}
-            for k in ("round_instances", "validation_instances", "teacher_instances"):
+            for k in ("round_instances", "validation_instances", "teacher_instances", "holdout_instances"):
                 d["forge"][k] = {env: d["forge"][k].get(env)}
         return d
 
