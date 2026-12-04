@@ -108,7 +108,8 @@ async def run_forge(cfg: Config, env_name: str, *, dry_run: bool, contexts_root:
     for k in range(1, cfg.experiment.mentor_rounds + 1):
         record["rounds"].append(await mentor_round(cfg, env, client, k, contexts_root=root, dry_run=dry_run,
                                                    threshold=threshold, workdir=work, eval_sem=eval_sem,
-                                                   teacher_policies=tpols))
+                                                   teacher_policies=tpols,
+                                                   history=[r["summary"] for r in record["rounds"]]))
         save()
 
     # ---- B_docs: generic docs cut to the final skill's length (only if B_docs is an arm)

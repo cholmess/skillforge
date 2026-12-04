@@ -93,6 +93,10 @@ def small(cfg):
     cfg.experiment.mentor_rounds = 2
     cfg.experiment.forge.round_instances["overcooked"] = [0, 1]
     cfg.experiment.forge.validation_instances["overcooked"] = [0]
+    # The mock mentor writes the same package every time, so it can never improve the score:
+    # tests of the pipeline mechanics use the no-regression-only gate (improvement is tested below).
+    cfg.experiment.forge.require_improvement = False
+    cfg.experiment.forge.round_repeats = 2
     return cfg
 
 
@@ -208,6 +212,7 @@ def test_regression_gate_rejects_then_accepts(small, monkeypatch):
     assert rnd["accepted"] and len(rnd["attempts"]) == 2
     assert "Regression gate failed" in rnd["attempts"][0]["feedback"]
     assert rnd["attempts"][1]["info"]["gate"]["candidate"] == {"p0": 2.0, "p1": 2.0}
+    assert rnd["attempts"][1]["info"]["gate"]["candidate_runs"] == {"p0": [2.0, 2.0], "p1": [2.0, 2.0]}
 
 
 def test_gate_rejects_candidate_that_loses_solved_instance(small):
@@ -215,6 +220,126 @@ def test_gate_rejects_candidate_that_loses_solved_instance(small):
     rows = [{"label": "C1@v1", "instance_id": "p0", "score": 2.0}, {"label": "C1@v1", "instance_id": "p1", "score": 0.0},
             {"label": "C0@v1", "instance_id": "p1", "score": 3.0}]
     assert mentor_mod.solved(rows, 1.0) == {"p0": 2.0}  # C0 rows never count for C1's gate
+
+
+def _gate(base, cand, **kw):
+    args = dict(threshold=3.5, max_regression_frac=0.1, require_improvement=True, min_improvement=0.0,
+                confidence=0.9, resamples=500)
+    return mentor_mod.check_gate(base, cand, **{**args, **kw})
+
+
+def test_gate_regression_is_relative_to_baseline_mean():
+    """On a map where doing nothing already clears the threshold (corridor: 4.0 > 3.5), dropping
+    from 5 to 4 is still a regression, because the floor is v_k's own mean."""
+    ok, fb, info = _gate({"corr": [5.0, 5.0, 5.0]}, {"corr": [4.0, 4.0, 4.0]}, require_improvement=False)
+    assert not ok and info["regressed"] == ["corr"] and "corr" in fb
+    ok, _, _ = _gate({"corr": [5.0, 5.0, 5.0]}, {"corr": [4.8, 4.7, 4.9]}, require_improvement=False)
+    assert ok  # within the 10% tolerance
+
+
+def test_gate_requires_measurable_improvement():
+    same = {"a": [5.0, 6.0, 5.5], "b": [10.0, 11.0, 10.0]}
+    ok, fb, info = _gate(same, same)
+    assert not ok and "No measurable improvement" in fb and info["p_improvement"] < 0.9
+    better = {"a": [7.0, 7.0, 7.5], "b": [11.5, 12.0, 11.5]}
+    ok, fb, info = _gate(same, better)
+    assert ok and fb is None and info["mean_improvement"] > 1 and info["p_improvement"] >= 0.9
+    # a gain within the noise is not enough
+    noisy_base = {"a": [0.0, 6.0, 3.0]}
+    ok, _, _ = _gate(noisy_base, {"a": [1.0, 6.0, 3.5]}, max_regression_frac=0.5)
+    assert not ok
+
+
+def test_gate_hides_holdout_maps_in_feedback():
+    base = {"seen": [5.0, 5.0], "secret-map": [6.0, 6.0]}
+    cand = {"seen": [5.0, 5.0], "secret-map": [1.0, 1.0]}
+    ok, fb, info = _gate(base, cand, hidden={"secret-map"}, require_improvement=False)
+    assert not ok and info["regressed"] == ["secret-map"]
+    assert "secret-map" not in fb and "held-out" in fb
+
+
+def test_improvement_test_is_deterministic_and_handles_no_overlap():
+    import math
+
+    d1 = mentor_mod.improvement_test({"a": [1.0, 2.0]}, {"a": [2.0, 3.0]}, min_improvement=0, resamples=200)
+    d2 = mentor_mod.improvement_test({"a": [1.0, 2.0]}, {"a": [2.0, 3.0]}, min_improvement=0, resamples=200)
+    assert d1 == d2 and d1[0] == 1.0
+    diff, p = mentor_mod.improvement_test({"a": [1.0]}, {"b": [2.0]}, min_improvement=0, resamples=10)
+    assert math.isnan(diff) and p == 0.0
+
+
+def test_pick_traces_lowest_and_highest_repeat():
+    recs = [{"row": {"instance_id": "p0", "score": s, "repeat": n}} for n, s in enumerate([3.0, 1.0, 2.0])]
+    recs.append({"row": {"instance_id": "p1", "score": 4.0, "repeat": 0}})
+    got = [(r["row"]["instance_id"], r["row"]["score"]) for r in mentor_mod.pick_traces(recs)]
+    assert got == [("p0", 1.0), ("p0", 3.0), ("p1", 4.0)]
+
+
+def test_forge_without_improvement_carries_forward(small):
+    """With the improvement requirement, a mentor that changes nothing is never accepted."""
+    small.experiment.forge.require_improvement = True
+    small.experiment.mentor_rounds = 1
+    rec = json.loads(asyncio.run(run_forge(small, "overcooked", dry_run=True, env=FakeEnv())).read_text())
+    rnd = rec["rounds"][0]
+    assert not rnd["accepted"] and len(rnd["attempts"]) == small.experiment.forge.max_attempts
+    assert all("No measurable improvement" in a["feedback"] for a in rnd["attempts"])
+    man = json.loads((Path(rec["contexts_root"]) / "overcooked" / "C1" / "v2" / "manifest.json").read_text())
+    assert man["carried_forward"]
+
+
+def test_mentor_gets_history_holdout_and_repeats(small, monkeypatch):
+    """Round 2's prompt holds round 1's history; held-out maps are run but never named to the mentor."""
+    from skillforge.forge import author as author_mod
+
+    small.experiment.forge.holdout_instances["overcooked"] = [5]
+    prompts: list[str] = []
+    real_author = mentor_mod.author
+
+    async def spy(client, ctx, **kw):
+        prompts.append(kw["first_user"])
+        return await real_author(client, ctx, **kw)
+
+    monkeypatch.setattr(mentor_mod, "author", spy)
+    rec = json.loads(asyncio.run(run_forge(small, "overcooked", dry_run=True, env=FakeEnv())).read_text())
+    assert len(prompts) == 2
+    assert "No earlier rounds" in prompts[0] and "Round 1: v1 -> v2" in prompts[1]
+    assert all("p5" not in p for p in prompts) and "Held-out maps (not shown to you)" in prompts[0]
+    r1 = rec["rounds"][0]
+    assert r1["holdout_run"] and set(r1["round_runs"]["C1_holdout"]) == {"p5"}
+    assert all(len(v) == 2 for v in r1["round_runs"]["C1"].values())  # round_repeats
+    gate = r1["attempts"][-1]["info"]["gate"]
+    assert set(gate["candidate"]) == {"p0", "p1", "p5"}
+    assert author_mod.parse_new_tips("<new_tips>\n- a\n* b\n\n</new_tips>") == ["a", "b"]
+
+
+def test_mentor_new_tips_cap(small, monkeypatch):
+    from skillforge.harness import dry_run
+
+    real = dry_run._package_text
+    many = "<new_tips>\n" + "\n".join(f"- tip {i}" for i in range(5)) + "\n</new_tips>"
+    calls = {"n": 0}
+
+    def text_for(code):
+        calls["n"] += 1
+        t = real(code)
+        return t if calls["n"] == 1 else t.replace("<new_tips></new_tips>", many)
+
+    monkeypatch.setattr(dry_run, "_package_text", text_for)
+    small.experiment.mentor_rounds = 1
+    rec = json.loads(asyncio.run(run_forge(small, "overcooked", dry_run=True, env=FakeEnv())).read_text())
+    rnd = rec["rounds"][0]
+    assert not rnd["accepted"] and "limit is 3" in rnd["attempts"][0]["feedback"]
+
+
+def test_holdout_must_not_overlap_round_instances(cfg):
+    from pydantic import ValidationError
+
+    from skillforge.config import ForgeConfig
+
+    d = cfg.experiment.forge.model_dump()
+    d["holdout_instances"] = {"overcooked": [d["round_instances"]["overcooked"][0]]}
+    with pytest.raises(ValidationError, match="overlaps round_instances"):
+        ForgeConfig(**d)
 
 
 # ----------------------------------------------------------------- end to end on Overcooked
